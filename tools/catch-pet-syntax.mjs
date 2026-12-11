@@ -1,20 +1,26 @@
 /* 语法体检：抽出 HTML 内的 <script> 内容，编译校验 + 检查 DOM id 引用是否齐全 */
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const F = process.argv[2] || path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'app', 'site', 'index.html');
 const src = readFileSync(F, 'utf8');
+const dataFile = path.join(path.dirname(F), 'data', 'game-data.js');
+const extScripts = existsSync(dataFile) ? [{ name: 'data/game-data.js', code: readFileSync(dataFile, 'utf8') }] : [];
 const scripts = [...src.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/g)].map(m => m[1]);
-console.log('内联 script 块:', scripts.length, '| 总字符:', scripts.reduce((a, s) => a + s.length, 0));
+console.log('内联 script 块:', scripts.length, '| 外链数据块:', extScripts.length, '| 总字符:', scripts.reduce((a, s) => a + s.length, 0) + extScripts.reduce((a, x) => a + x.code.length, 0));
 
 let fail = 0;
+extScripts.forEach(x => {
+  try { new Function(x.code); console.log('  ' + x.name + ' 语法 OK (' + x.code.length + ' 字符)'); }
+  catch (e) { fail++; console.log('  ❌ ' + x.name + ' 语法错误: ' + e.message); }
+});
 scripts.forEach((s, i) => {
   try { new Function(s); console.log('  script#' + i + ' 语法 OK (' + s.length + ' 字符)'); }
   catch (e) { fail++; console.log('  ❌ script#' + i + ' 语法错误: ' + e.message); }
 });
 
-const js = scripts.join('\n');
+const js = extScripts.map(x => x.code).join('\n') + '\n' + scripts.join('\n');
 /* 1) 未定义的函数调用静态排查（收集声明 vs 调用） */
 const declared = new Set([...js.matchAll(/function\s+([A-Za-z_$][\w$]*)\s*\(/g)].map(m => m[1]));
 const varFn = new Set([...js.matchAll(/var\s+([A-Za-z_$][\w$]*)\s*=\s*function/g)].map(m => m[1]));
@@ -40,5 +46,5 @@ console.log('data-close 无效目标:', badClose.length ? badClose.join(', ') : 
 
 /* 4) 关键表规模 */
 const count = (re) => (js.match(re) || []).length;
-console.log('SPECIES 条目:', count(/\{id:"[a-z0-9]+",\s*name:/g), '| TRAINERS:', count(/\{id:"t\d+", name:/g), '| MOVES:', count(/^\s{2}[a-z0-9_]+:\s*\{name:/gm));
+console.log('SPECIES 条目:', count(/\{"id":"[a-z0-9-]+",\s*"name":/g) || count(/\{id:"[a-z0-9-]+",\s*name:/g), '| MOVES:', count(/"mv\d+"\s*:\s*\{"name":/g) || count(/^\s{2}[a-z0-9_]+:\s*\{name:/gm));
 process.exit(fail ? 1 : 0);

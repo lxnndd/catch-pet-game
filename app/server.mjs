@@ -16,11 +16,16 @@ const ROOT = path.resolve(process.env.ROOT || path.join(__dirname, 'site'));
 const LOG_DIR = process.env.LOG_DIR || path.join(__dirname, 'logs');
 const DATA_DIR = path.resolve(process.env.DATA_DIR || path.join(__dirname, '..', 'data'));
 const SAVES_DIR = path.join(DATA_DIR, 'saves');
+const BACKUPS_DIR = path.join(DATA_DIR, 'backups');
 const USERS_FILE = path.join(DATA_DIR, 'users.json');
 const SESSIONS_FILE = path.join(DATA_DIR, 'sessions.json');
 const BASE_PATH = process.env.BASE_PATH || '';
-const VERSION = '1.2.17';
+const VERSION = '1.4.0';
 const MAX_JSON_BYTES = 2 * 1024 * 1024;
+const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+const AUTH_RATE_WINDOW_MS = 5 * 60 * 1000;
+const AUTH_RATE_MAX = 20;
+const BACKUP_THROTTLE_MS = 60 * 60 * 1000;
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',
@@ -51,7 +56,7 @@ const MIME = {
 const COMPRESSIBLE = new Set(['.html', '.htm', '.js', '.mjs', '.css', '.json', '.svg', '.txt', '.md']);
 const fileCache = new Map();
 
-for (const dir of [LOG_DIR, DATA_DIR, SAVES_DIR]) {
+for (const dir of [LOG_DIR, DATA_DIR, SAVES_DIR, BACKUPS_DIR]) {
   if (!existsSync(dir)) mkdirSync(dir, { recursive: true });
 }
 
@@ -88,9 +93,51 @@ async function writeJsonAtomic(file, obj) {
 
 let usersMem = null;
 let sessionsMem = null;
+const authAttempts = new Map();
+const lastBackupAt = new Map();
+
+function pruneExpiredSessions(now = Date.now()) {
+  if (!sessionsMem) return false;
+  let changed = false;
+  for (const [tok, sess] of Object.entries(sessionsMem)) {
+    const ts = (sess && (sess.lastSeen || sess.createdAt)) || 0;
+    if (!sess || !usersMem[sess.userKey] || (ts && now - ts > SESSION_TTL_MS)) {
+      delete sessionsMem[tok];
+      changed = true;
+    }
+  }
+  return changed;
+}
+
 async function loadAuthStores() {
   if (!usersMem) usersMem = await readJsonSafe(USERS_FILE, {});
-  if (!sessionsMem) sessionsMem = await readJsonSafe(SESSIONS_FILE, {});
+  if (!sessionsMem) {
+    sessionsMem = await readJsonSafe(SESSIONS_FILE, {});
+    pruneExpiredSessions();
+  }
+}
+
+function clientIp(req) {
+  const fwd = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim();
+  return fwd || (req.socket && req.socket.remoteAddress) || 'unknown';
+}
+
+function checkAuthRate(req, record = true) {
+  const ip = clientIp(req);
+  const now = Date.now();
+  const cutoff = now - AUTH_RATE_WINDOW_MS;
+  const list = (authAttempts.get(ip) || []).filter(t => t > cutoff);
+  if (list.length >= AUTH_RATE_MAX) {
+    authAttempts.set(ip, list);
+    return false;
+  }
+  if (record) {
+    list.push(now);
+    authAttempts.set(ip, list);
+  } else {
+    authAttempts.set(ip, list);
+  }
+  return true;
 }
 
 function normalizeUsername(raw) {
@@ -117,6 +164,11 @@ function verifyPassword(password, saltHex, expectedHex) {
 function savePathForUser(userKey) {
   const hex = Buffer.from(userKey, 'utf8').toString('hex');
   return path.join(SAVES_DIR, `${hex}.json`);
+}
+
+function backupPathForUser(userKey) {
+  const hex = Buffer.from(userKey, 'utf8').toString('hex');
+  return path.join(BACKUPS_DIR, `${hex}.prev.json`);
 }
 
 async function readUserSave(userKey) {
@@ -179,6 +231,9 @@ async function handleApi(req, res, apiPath, started) {
   }
 
   if (apiPath === '/api/auth/register' && req.method === 'POST') {
+    if (!checkAuthRate(req, true)) {
+      return sendJson(res, 429, { ok: false, error: '请求过于频繁，请 5 分钟后再试' });
+    }
     const body = await readBodyJson(req);
     const norm = normalizeUsername(body.username);
     const pwd = typeof body.password === 'string' ? body.password : '';
@@ -187,6 +242,7 @@ async function handleApi(req, res, apiPath, started) {
 
     const out = await withWriteLock(async () => {
       await loadAuthStores();
+      pruneExpiredSessions();
       if (usersMem[norm.key]) return { status: 409, payload: { ok: false, error: '这个账号已经被注册了' } };
       const salt = randomBytes(16).toString('hex');
       const hash = hashPassword(pwd, salt);
@@ -204,6 +260,9 @@ async function handleApi(req, res, apiPath, started) {
   }
 
   if (apiPath === '/api/auth/login' && req.method === 'POST') {
+    if (!checkAuthRate(req, false)) {
+      return sendJson(res, 429, { ok: false, error: '登录尝试过于频繁，请 5 分钟后再试' });
+    }
     const body = await readBodyJson(req);
     const norm = normalizeUsername(body.username);
     const pwd = typeof body.password === 'string' ? body.password : '';
@@ -211,10 +270,12 @@ async function handleApi(req, res, apiPath, started) {
 
     const user = usersMem[norm.key];
     if (!user || !verifyPassword(pwd, user.salt, user.hash)) {
+      checkAuthRate(req, true);
       return sendJson(res, 401, { ok: false, error: '账号或密码不对' });
     }
     const token = await withWriteLock(async () => {
       await loadAuthStores();
+      pruneExpiredSessions();
       const t = randomBytes(32).toString('hex');
       const now = Date.now();
       sessionsMem[t] = { userKey: norm.key, username: user.username, createdAt: now, lastSeen: now };
@@ -229,9 +290,13 @@ async function handleApi(req, res, apiPath, started) {
   // 以下接口需要登录凭证
   const token = extractBearer(req);
   const sess = token ? sessionsMem[token] : null;
-  if (!sess || !usersMem[sess.userKey]) {
+  const now = Date.now();
+  const sessTs = (sess && (sess.lastSeen || sess.createdAt)) || 0;
+  if (!sess || !usersMem[sess.userKey] || (sessTs && now - sessTs > SESSION_TTL_MS)) {
+    if (token && sessionsMem[token]) delete sessionsMem[token];
     return sendJson(res, 401, { ok: false, error: '登录已过期，请重新登录' });
   }
+  sess.lastSeen = now;
 
   if (apiPath === '/api/auth/me' && req.method === 'GET') {
     const save = await readUserSave(sess.userKey);
@@ -259,7 +324,21 @@ async function handleApi(req, res, apiPath, started) {
       return sendJson(res, 400, { ok: false, error: '存档格式不正确' });
     }
     await withWriteLock(async () => {
-      await writeJsonAtomic(savePathForUser(sess.userKey), saveData);
+      const target = savePathForUser(sess.userKey);
+      const backup = backupPathForUser(sess.userKey);
+      try {
+        if (existsSync(target)) {
+          const lastMs = lastBackupAt.get(sess.userKey) || (await stat(backup).then(s => s.mtimeMs).catch(() => 0));
+          if (Date.now() - lastMs >= BACKUP_THROTTLE_MS) {
+            const prevRaw = await readFile(target, 'utf8');
+            const tmpBk = `${backup}.${process.pid}.${Date.now()}.tmp`;
+            await writeFile(tmpBk, prevRaw, 'utf8');
+            await rename(tmpBk, backup);
+            lastBackupAt.set(sess.userKey, Date.now());
+          }
+        }
+      } catch {}
+      await writeJsonAtomic(target, saveData);
     });
     return sendJson(res, 200, { ok: true });
   }

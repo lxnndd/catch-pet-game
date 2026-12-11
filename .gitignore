@@ -6,6 +6,7 @@
 tools/_deploy.tgz
 app/logs/
 .edge-*/
+_tmp_*/
 *.bak-*
 
 # 工具链外部依赖（按需保留本地运行）
@@ -14,7 +15,8 @@ tools/node_modules/
 
 # 敏感部署配置与密钥（严禁上传公开仓库）
 tools/deploy-config.json
-data/
+/data/
+/backups/
 accounts/
 *.pem
 *.key

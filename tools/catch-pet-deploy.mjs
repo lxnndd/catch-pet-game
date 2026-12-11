@@ -28,6 +28,7 @@ await deployApp({
     ...collectDir(join(APP_DIR, 'site'), 'site'),
   ],
   verifyPaths: [
+    '/data/game-data.js',
     '/assets/world/house_small.webp',
     '/assets/world/hosp_center.webp',
     '/assets/home_ranch_bg.webp',
