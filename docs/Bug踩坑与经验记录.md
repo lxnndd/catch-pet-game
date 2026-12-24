@@ -1,6 +1,19 @@
 # 抓宠游戏 · Bug 踩坑与经验记录
 
-> 汇总自项目 v12 → v97 全部实战排查记录（含原历史坑 #1–#90 与 v97 全量审计修复），供后续开发与验收避坑。
+> 汇总自项目 v12 → v1.5.0 全部实战排查记录（含原历史坑 #1–#90、v97 全量审计与 v1.5.0 全量体检修复），供后续开发与验收避坑。
+
+---
+
+## 零、v1.5.0 全量体检修复要点（65 项，2026-12-24）
+
+| 领域 | 关键坑与根因 | 修复与防线 |
+|---|---|---|
+| **免疫与双墙** | `e===0` 未在伤害流程提前拦截且未联动 `noImmune`；反射壁/光墙物特判定曾写反（`!_defUsesPhys`）；`psyshock` 走特攻打物防需单独区分 `_isSpecial` 与 `_defUsesPhys` | 伤害前统一判断 `e===0` 与 `noImmune`；反射壁判 `_defUsesPhys`、光墙判 `!_defUsesPhys`；回归测试直接锁死对照伤害 |
+| **`initSt` 原地变更** | `initSt(p)` 原地初始化 `p.st` 并返回 `undefined`，误写成 `p.st = initSt()` 会把状态清空导致后续崩报错 | 调用方统一先 `p.st = null; initSt(p);` 或直接 `initSt(p)` |
+| **变身与存档污染** | 变身（`Transform`）直接改写 `pet.sp`/`moves`；存盘或捕获/进化/判定若未还原 `origSp`，会导致物种永久变串、闪光/HP 异常 | 新增 `_revertTransform` 与 `_cleanPetForSave`，进化检查跳过变身态，捕获与存档永远落真实物种 |
+| **宝箱可达性与迷雾** | `regionChests` 仅判陆地地块不判连通性，某些种子会把宝箱刷在孤岛/死角；未解锁地区出生点会泄露在快捷栏 | `regionChests` 先从出生点做 BFS 连通性过滤；9 区 × 3 种子纳入回归测试 100% 校验 |
+| **服务端边界与限流** | `resolveTarget` 的 `decodeURIComponent` 未包 `try/catch`，`GET /%` 直接崩溃；默认信任 `X-Forwarded-For` 可被伪造绕过限流；非对象 JSON（`null`/数组）穿透接口 | URL 解码异常返回 400；`TRUST_PROXY === '1'` 才读代理头；限流表超限清理；JSON 体强制 plain object |
+| **层级、拖拽与时钟** | `#panel-item-use` 层级压过 `#panel-petinfo` 导致喂糖看详情被挡；家园拖拽缺少 `pointerId`/失焦取消/拦截合成 `click`；孵蛋 `bornAt > now` 或异常 `hatchMs` 会算出负数或卡死 | `#panel-petinfo` 提至 `72` 高于 `#panel-item-use(65)`、`.ranch-more` 提至 `120`；拖拽补 `activePtrId`/`blur`/`_hdSkipClick`；`eggSafeHatchMs` + `clamp` 抗时钟回拨 |
 
 ---
 

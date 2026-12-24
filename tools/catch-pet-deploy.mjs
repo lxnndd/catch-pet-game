@@ -28,7 +28,11 @@ await deployApp({
     ...collectDir(join(APP_DIR, 'site'), 'site'),
   ],
   verifyPaths: [
+    '/css/base.css',
+    '/css/modals.css',
     '/data/game-data.js',
+    '/js/config-worlds.js',
+    '/js/input-boot.js',
     '/assets/world/house_small.webp',
     '/assets/world/hosp_center.webp',
     '/assets/home_ranch_bg.webp',

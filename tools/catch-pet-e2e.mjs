@@ -456,7 +456,34 @@ async function run() {
     assert(posAfter.x === posBefore.x && posAfter.y === posBefore.y,
       `打开弹窗时方向键仍移动了人物: (${posBefore.x},${posBefore.y}) -> (${posAfter.x},${posAfter.y})`);
     await cdp.evalJs(`$("panel-dex").classList.add("hidden");`);
-    step('5. 图鉴搜字 & 弹窗锁后台移动', `(${posAfter.x},${posAfter.y})`);
+    if (isLocal) {
+      const hospChk = await cdp.evalJs(`
+        const orig = { x: S.pos.x, y: S.pos.y };
+        let h1 = null, h2 = null, out = null;
+        for (let y = 2; y < MH - 2 && !h1; y++) {
+          for (let x = 2; x < MW - 2 && !h1; x++) {
+            if (tileAt(x, y) === T.HOSP && tileAt(x + 1, y) === T.HOSP && tileAt(x, y + 1) !== T.HOSP && !blocked(x, y + 1)) {
+              h1 = { x, y }; h2 = { x: x + 1, y }; out = { x, y: y + 1 };
+            }
+          }
+        }
+        S.pos.x = out.x; S.pos.y = out.y;
+        move(0, -1);
+        const openedOnEnter = !$("panel-hosp").classList.contains("hidden");
+        $("panel-hosp").classList.add("hidden");
+        move(1, 0);
+        const stayedClosedInside = $("panel-hosp").classList.contains("hidden");
+        move(0, 1);
+        move(0, -1);
+        const openedOnReenter = !$("panel-hosp").classList.contains("hidden");
+        $("panel-hosp").classList.add("hidden");
+        S.pos.x = orig.x; S.pos.y = orig.y; syncHeroToPos(); draw(); save();
+        return { openedOnEnter, stayedClosedInside, openedOnReenter };
+      `);
+      assert(hospChk.openedOnEnter && hospChk.stayedClosedInside && hospChk.openedOnReenter,
+        `多格建筑内移动弹窗异常: ${JSON.stringify(hospChk)}`);
+    }
+    step('5. 图鉴搜字 & 弹窗锁后台移动 & 多格建筑边界弹窗', `(${posAfter.x},${posAfter.y})`);
 
     // 6. Shop 道具 tab: all 5 leveling items + ×5 buttons + buy 小经验糖
     await cdp.evalJs(`$("btn-shop").click();`);
@@ -485,24 +512,54 @@ async function run() {
     await cdp.evalJs(`$("panel-shop").classList.add("hidden");`);
     step('6. 商店新经验道具与 ×5 购买', `${shopInfo.titles.length} 件道具`);
 
-    // 7. Party card EXP bar + forecast + quick candy feeding
-    await cdp.evalJs(`$("btn-party").click();`);
-    await cdp.waitFor('!$("panel-party").classList.contains("hidden")', 5000, 'party opened');
+    // 7. Side docks (left party + right bag), collapse/expand, instant lead switch & quick candy feeding
+    const noOldParty = await cdp.evalJs(`return !$("btn-party") && !$("panel-party");`);
+    assert(noOldParty, '旧版 #btn-party 或 #panel-party 仍未拆解');
+    const dockToggleOk = await cdp.evalJs(`
+      setSideDock("party", false, false);
+      const pCol = $("dock-party").classList.contains("collapsed");
+      $("dock-party-toggle").click();
+      const pExp = !$("dock-party").classList.contains("collapsed");
+      setSideDock("bag", false, false);
+      const bCol = $("dock-bag").classList.contains("collapsed");
+      $("dock-bag-toggle").click();
+      const bExp = !$("dock-bag").classList.contains("collapsed");
+      const bagText = $("bag-dock-list").textContent || "";
+      return { pCol, pExp, bCol, bExp, hasExpS: bagText.includes("小经验糖") };
+    `);
+    assert(dockToggleOk.pCol && dockToggleOk.pExp && dockToggleOk.bCol && dockToggleOk.bExp, `边栏收放异常: ${JSON.stringify(dockToggleOk)}`);
+    assert(dockToggleOk.hasExpS, '右侧道具栏未显示刚购买的小经验糖');
+
+    if (isLocal) {
+      const leadSw = await cdp.evalJs(`
+        const p2 = newPet("pk-025"); p2.lv = 4; p2.hp = maxHpOf(p2);
+        S.party.push(p2); updateHUD();
+        const cards = Array.from(document.querySelectorAll("#party-dock-list .dp-card"));
+        cards[1].click();
+        const leadAfterClick = S.lead === p2.uid;
+        cards[0].click();
+        const leadRestored = S.lead === S.party[0].uid;
+        S.party.pop(); updateHUD();
+        return { count: cards.length, leadAfterClick, leadRestored };
+      `);
+      assert(leadSw.count === 2 && leadSw.leadAfterClick && leadSw.leadRestored, `点击左侧宠卡一键切换首发失败: ${JSON.stringify(leadSw)}`);
+    }
+
     const partyBefore = await cdp.evalJs(`
-      const row = document.querySelector('#party-list .pet-row');
+      const card = document.querySelector('#party-dock-list .dp-card');
       return {
-        hasExpBar: !!row?.querySelector('.pr-expbar'),
-        expTxt: row?.querySelector('.pr-exptxt')?.textContent || '',
-        nextTxt: row?.querySelector('.pr-next')?.textContent || '',
-        hasFeedBtn: Array.from(row?.querySelectorAll('.mini-btn') || []).some(b => b.textContent.includes('喂糖'))
+        hasExpBar: !!card?.querySelector('.pr-expbar'),
+        expTxt: card?.querySelector('.pr-exptxt')?.textContent || '',
+        nextTxt: card?.querySelector('.pr-next')?.textContent || '',
+        hasFeedBtn: Array.from(card?.querySelectorAll('.dp-btn') || []).some(b => b.textContent.includes('喂糖'))
       };
     `);
-    assert(partyBefore.hasExpBar && partyBefore.expTxt.includes('EXP'), '队伍卡缺少经验进度条');
-    assert(partyBefore.nextTxt.length > 0, '队伍卡缺少进化/学招预告');
-    assert(partyBefore.hasFeedBtn, '持有经验糖时队伍卡缺少 🍬 喂糖 按钮');
+    assert(partyBefore.hasExpBar && partyBefore.expTxt.includes('EXP'), '左侧随身宠卡缺少经验进度条');
+    assert(partyBefore.nextTxt.length > 0, '左侧随身宠卡缺少进化/学招预告');
+    assert(partyBefore.hasFeedBtn, '持有经验糖时左侧宠卡缺少 🍬 喂糖 按钮');
 
     await cdp.evalJs(`
-      const b = Array.from(document.querySelectorAll('#party-list .mini-btn')).find(x => x.textContent.includes('喂糖'));
+      const b = Array.from(document.querySelectorAll('#party-dock-list .dp-btn')).find(x => x.textContent.includes('喂糖'));
       b.click();
     `);
     await cdp.waitFor('!$("panel-item-use").classList.contains("hidden")', 4000, 'candy picker opened');
@@ -513,10 +570,10 @@ async function run() {
     const expAfterFeed = await cdp.evalJs(`return { lv: S.party[0].lv, exp: S.party[0].exp };`);
     assert(expAfterFeed.lv > 5 || expAfterFeed.exp >= 180, '喂食小经验糖后经验未增长');
     await cdp.evalJs(`$("panel-item-use").classList.add("hidden");`);
-    step('7. 队伍卡经验条/预告与快捷喂糖', `Lv.${expAfterFeed.lv} EXP ${expAfterFeed.exp}`);
+    step('7. 左右随身/道具边栏与快捷喂糖', `Lv.${expAfterFeed.lv} EXP ${expAfterFeed.exp}`);
 
     // 8. Pet detail forecast strip
-    await cdp.evalJs(`document.querySelector('#party-list .pet-row .desc').click();`);
+    await cdp.evalJs(`document.querySelector('#party-dock-list .dp-info-btn').click();`);
     await cdp.waitFor('!$("panel-petinfo").classList.contains("hidden")', 4000, 'petinfo opened');
     const piCheck = await cdp.evalJs(`
       const g = document.querySelector('#petinfo-body .pi-grow');
@@ -529,7 +586,7 @@ async function run() {
     `);
     assert(piCheck.hasGrow && (piCheck.growTxt.includes('进化') || piCheck.growTxt.includes('→')) && piCheck.growTxt.includes('解锁新招'), `宠物详情成长预告异常: ${piCheck.growTxt}`);
     assert(!piCheck.horizOverflow, '宠物详情页出现横向溢出');
-    await cdp.evalJs(`$("panel-petinfo").classList.add("hidden"); $("panel-party").classList.add("hidden");`);
+    await cdp.evalJs(`$("panel-petinfo").classList.add("hidden");`);
     step('8. 宠物详情成长预告条', '正常无溢出');
 
     // 9. Branching evolution modal (Local mode: Eevee Lv.29 + candy -> Lv.30 -> 8 cards -> Espeon)
@@ -617,19 +674,23 @@ async function run() {
     await cdp.waitFor('$("screen-battle").classList.contains("hidden")', 4000, 'battle closed');
     step('10. 桌面/手机战斗血条分色与经验条零遮挡', isLocal ? '含击败经验播报' : '含双端尺寸核验');
 
-    // 11. Mobile 390×844 overworld HUD vs Minimap & Toast vs Hint
+    // 11. Mobile 390×844 overworld HUD vs Minimap & Side Docks & Toast vs Hint
     const mobWorld = await cdp.evalJs(`
       syncHudOverlayLayout();
       toast('测试提示：布局无遮挡');
       const hud = $("hud").getBoundingClientRect();
       const mm = $("minimap").getBoundingClientRect();
+      const dp = $("dock-party").getBoundingClientRect();
+      const db = $("dock-bag").getBoundingClientRect();
       const tst = $("toast").getBoundingClientRect();
       const hnt = $("hint").getBoundingClientRect();
-      return { hudB: hud.bottom, mmT: mm.top, tstB: tst.bottom, hntT: hnt.top };
+      return { hudB: hud.bottom, mmT: mm.top, mmB: mm.bottom, dpT: dp.top, dbT: db.top, tstB: tst.bottom, hntT: hnt.top };
     `);
     assert(mobWorld.hudB <= mobWorld.mmT + 0.5, `手机端 HUD 遮挡小地图 (${mobWorld.hudB} > ${mobWorld.mmT})`);
+    assert(mobWorld.mmB <= mobWorld.dpT + 0.5, `手机端小地图遮挡左侧随身栏 (${mobWorld.mmB} > ${mobWorld.dpT})`);
+    assert(mobWorld.hudB <= mobWorld.dbT + 0.5, `手机端 HUD 遮挡右侧道具栏 (${mobWorld.hudB} > ${mobWorld.dbT})`);
     assert(mobWorld.tstB <= mobWorld.hntT + 0.5, `手机端 Toast 遮挡底栏 (${mobWorld.tstB} > ${mobWorld.hntT})`);
-    step('11. 手机窄屏 HUD/小地图/Toast/底栏 0 重叠', `间距 ${(mobWorld.mmT - mobWorld.hudB).toFixed(0)}px / ${(mobWorld.hntT - mobWorld.tstB).toFixed(0)}px`);
+    step('11. 手机窄屏 HUD/小地图/边栏/Toast/底栏 0 重叠', `间距 ${(mobWorld.mmT - mobWorld.hudB).toFixed(0)}px / ${(mobWorld.hntT - mobWorld.tstB).toFixed(0)}px`);
 
     // 12. Console & HTTP errors check
     assert(cdp.consoleErrors.length === 0, `控制台出现报错: ${cdp.consoleErrors.join(' | ')}`);

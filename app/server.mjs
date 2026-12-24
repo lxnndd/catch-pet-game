@@ -20,7 +20,7 @@ const BACKUPS_DIR = path.join(DATA_DIR, 'backups');
 const USERS_FILE = path.join(DATA_DIR, 'users.json');
 const SESSIONS_FILE = path.join(DATA_DIR, 'sessions.json');
 const BASE_PATH = process.env.BASE_PATH || '';
-const VERSION = '1.4.0';
+const VERSION = '1.5.0';
 const MAX_JSON_BYTES = 2 * 1024 * 1024;
 const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 const AUTH_RATE_WINDOW_MS = 5 * 60 * 1000;
@@ -87,8 +87,13 @@ async function readJsonSafe(file, fallback) {
 async function writeJsonAtomic(file, obj) {
   await mkdir(path.dirname(file), { recursive: true });
   const tmp = `${file}.${process.pid}.${Date.now()}.${randomBytes(4).toString('hex')}.tmp`;
-  await writeFile(tmp, JSON.stringify(obj), 'utf8');
-  await rename(tmp, file);
+  try {
+    await writeFile(tmp, JSON.stringify(obj), 'utf8');
+    await rename(tmp, file);
+  } catch (e) {
+    await unlink(tmp).catch(() => {});
+    throw e;
+  }
 }
 
 let usersMem = null;
@@ -118,14 +123,24 @@ async function loadAuthStores() {
 }
 
 function clientIp(req) {
-  const fwd = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim();
-  return fwd || (req.socket && req.socket.remoteAddress) || 'unknown';
+  if (process.env.TRUST_PROXY === '1') {
+    const fwd = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim();
+    if (fwd) return fwd;
+  }
+  return (req.socket && req.socket.remoteAddress) || 'unknown';
 }
 
 function checkAuthRate(req, record = true) {
   const ip = clientIp(req);
   const now = Date.now();
   const cutoff = now - AUTH_RATE_WINDOW_MS;
+  if (authAttempts.size > 2000) {
+    for (const [k, arr] of authAttempts) {
+      const alive = arr.filter(t => t > cutoff);
+      if (alive.length) authAttempts.set(k, alive);
+      else authAttempts.delete(k);
+    }
+  }
   const list = (authAttempts.get(ip) || []).filter(t => t > cutoff);
   if (list.length >= AUTH_RATE_MAX) {
     authAttempts.set(ip, list);
@@ -134,8 +149,10 @@ function checkAuthRate(req, record = true) {
   if (record) {
     list.push(now);
     authAttempts.set(ip, list);
-  } else {
+  } else if (list.length > 0) {
     authAttempts.set(ip, list);
+  } else {
+    authAttempts.delete(ip);
   }
   return true;
 }
@@ -190,24 +207,32 @@ function readBodyJson(req) {
   return new Promise((resolve, reject) => {
     const chunks = [];
     let total = 0;
+    let aborted = false;
     req.on('data', (chunk) => {
+      if (aborted) return;
       total += chunk.length;
       if (total > MAX_JSON_BYTES) {
+        aborted = true;
         reject(Object.assign(new Error('Payload Too Large'), { status: 413 }));
-        req.destroy();
+        req.resume();
         return;
       }
       chunks.push(chunk);
     });
     req.on('end', () => {
+      if (aborted) return;
       if (!chunks.length) return resolve({});
       try {
-        resolve(JSON.parse(Buffer.concat(chunks).toString('utf8')));
+        const parsed = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+          return reject(Object.assign(new Error('Invalid JSON object'), { status: 400 }));
+        }
+        resolve(parsed);
       } catch {
         reject(Object.assign(new Error('Invalid JSON'), { status: 400 }));
       }
     });
-    req.on('error', (err) => reject(err));
+    req.on('error', (err) => { if (!aborted) reject(err); });
   });
 }
 
@@ -297,6 +322,10 @@ async function handleApi(req, res, apiPath, started) {
     return sendJson(res, 401, { ok: false, error: '登录已过期，请重新登录' });
   }
   sess.lastSeen = now;
+  if (now - (sess.persistedSeen || sess.createdAt || 0) >= 3600000) {
+    sess.persistedSeen = now;
+    withWriteLock(() => writeJsonAtomic(SESSIONS_FILE, sessionsMem)).catch(() => {});
+  }
 
   if (apiPath === '/api/auth/me' && req.method === 'GET') {
     const save = await readUserSave(sess.userKey);
@@ -355,7 +384,12 @@ async function handleApi(req, res, apiPath, started) {
 
 // 解析请求路径 → 本地文件，防目录穿越
 function resolveTarget(urlPath) {
-  let rel = decodeURIComponent(stripBase(urlPath.split('?')[0]));
+  let rel;
+  try {
+    rel = decodeURIComponent(stripBase(urlPath.split('?')[0]));
+  } catch {
+    return null;
+  }
   if (!rel.startsWith('/')) rel = '/' + rel;
   if (rel.endsWith('/')) rel += 'index.html';
   const abs = path.resolve(ROOT, '.' + rel);
@@ -396,6 +430,7 @@ const server = createServer(async (req, res) => {
       const st = e && e.status ? e.status : 500;
       const msg = st === 500 ? '服务器内部错误' : (e.message || '请求错误');
       log(`API ERR ${req.method} ${urlPath} ${st} ${e && e.message}`);
+      if (st === 413) res.setHeader('Connection', 'close');
       return sendJson(res, st, { ok: false, error: msg });
     }
   }
