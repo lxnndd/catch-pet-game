@@ -71,7 +71,7 @@ function renderMoveRow(){
   movesOf(pet).forEach(function(mid,idx){
     var mv=MOVES[mid]; if(!mv) return;
     var btn=document.createElement("button");
-    btn.className="move-btn";
+    btn.className="move-btn mv-type-"+(mv.type||"nor");
     if(idx===0) btn.setAttribute("data-primary-action","true");
     var tag=document.createElement("span");
     tag.className="type-tag"+(mv.type!=="nor"?" t-"+mv.type:"");
@@ -108,7 +108,7 @@ function renderItemRow(){
     var cnt=S.balls[i]||0;
     if(i>=3 && cnt<=0) return;
     var btn=document.createElement("button");
-    btn.className="item-btn";
+    btn.className="item-btn ball-chip";
     btn.textContent=b.emoji+b.name+" ×"+cnt;
     if(cnt<=0||!throwable||B.busy) btn.disabled=true;
     if(!throwable) btn.title="只有野生小宠才能收服（训练师与切磋不能丢球）";

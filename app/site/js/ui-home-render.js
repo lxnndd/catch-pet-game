@@ -264,15 +264,23 @@ function mmColors(){
   };
 }
 /* v106：ComfyUI 生成并抠图的 2.5D 世界图素预加载 + 主角奔跑插值引擎 */
-var ART={};
+var ART={}, TEX_PAT={};
+function getWorldPattern(key){
+  if(!ctx || !ART[key] || !ART[key]._ok) return null;
+  if(!TEX_PAT[key]) TEX_PAT[key]=ctx.createPattern(ART[key], "repeat");
+  return TEX_PAT[key];
+}
 (function(){
   if(typeof Image==="undefined") return;
-   ["hero_idle_down","hero_idle_up","hero_idle_side",
+  ["hero_idle_down","hero_idle_up","hero_idle_side",
    "hero_down_1","hero_down_2","hero_walk_down","hero_up_1","hero_side_1","hero_side_2","hero_side_3",
    "tree_oak","tree_pine","tree_palm","rock_cliff","tall_grass",
+   "tall_grass_a","tall_grass_b","tall_grass_c",
+   "tex_grass_temperate","tex_grass_tropical","tex_grass_cold",
+   "tex_dirt_path","tex_town_stone","tex_sand","tex_snow","tex_cave_rock","tex_lava",
    "house_red","house_blue","house_small","hosp_center","gym_hall","league_hall","black_market"].forEach(function(k){
     var img=new Image();
-    img.onload=function(){ img._ok=true; if(typeof draw==="function"&&map&&map.length) draw(); };
+    img.onload=function(){ img._ok=true; delete TEX_PAT[k]; if(typeof draw==="function"&&map&&map.length) draw(); };
     img.src="assets/world/"+k+".webp?v="+encodeURIComponent(GAME_VERSION);
     ART[k]=img;
   });

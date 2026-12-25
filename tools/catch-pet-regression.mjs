@@ -183,12 +183,12 @@ await new Promise((resolve, reject) => {
 });
 
 try {
-  await test('GET /health 返回 v1.5.0', async () => {
+  await test('GET /health 返回 v1.6.0', async () => {
     const r = await rawGet(port, '/health');
     assert.equal(r.status, 200);
     const j = JSON.parse(r.body);
     assert.equal(j.ok, true);
-    assert.equal(j.version, '1.5.0');
+    assert.equal(j.version, '1.6.0');
   });
   await test('畸形 URL GET /% 返回 400 且不崩溃', async () => {
     const r = await rawGet(port, '/%');
@@ -219,8 +219,8 @@ try {
 console.log('\n=== 2. 战斗引擎与数据不变量 ===');
 const ctx = loadGameCtx();
 
-await test('GAME_VERSION 为 1.5.0 且零威力非变化技能已补全', () => {
-  assert.equal(ctx.GAME_VERSION, '1.5.0');
+await test('GAME_VERSION 为 1.6.0 且零威力非变化技能已补全', () => {
+  assert.equal(ctx.GAME_VERSION, '1.6.0');
   const zeroAtk = Object.entries(ctx.MOVES).filter(([, m]) => m.cat !== '变化' && !(m.power > 0));
   const bad = zeroAtk.filter(([, m]) => {
     const fx = ctx.fxOf(m);
@@ -409,10 +409,10 @@ await test('9 地区 × 3 种子宝箱 100% 从出生点可达', () => {
 });
 
 console.log('\n=== 4. HTML 与 CSS 契约 ===');
-await test('HTML #app 结构完整 · 版本 1.5.0 · 层级 z-index 正确', () => {
+await test('HTML #app 结构完整 · 版本 1.6.0 · 层级 z-index 正确', () => {
   const html = readFileSync(path.join(SITE_DIR, 'index.html'), 'utf8');
-  assert.ok(html.includes('content="1.5.0"'));
-  assert.ok(!html.includes('?v=1.4.3'), '不应残留旧版本号 ?v=1.4.3');
+  assert.ok(html.includes('content="1.6.0"'));
+  assert.ok(!html.includes('?v=1.5.0'), '不应残留旧版本号 ?v=1.5.0');
   const modalsCss = readFileSync(path.join(SITE_DIR, 'css/modals.css'), 'utf8');
   const zItem = Number((modalsCss.match(/#panel-item-use\{z-index:(\d+)/) || [])[1]);
   const zInfo = Number((modalsCss.match(/#panel-petinfo\{z-index:(\d+)/) || [])[1]);

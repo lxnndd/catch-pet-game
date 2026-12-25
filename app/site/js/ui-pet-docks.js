@@ -508,12 +508,18 @@ function updateHUD(){
   $("hud-b0").textContent=S.balls[0]||0;
   $("hud-b1").textContent=S.balls[1]||0;
   $("hud-b2").textContent=S.balls[2]||0;
+  if($("hud-balls-total")){
+    var bt=(S.balls[0]||0)+(S.balls[1]||0)+(S.balls[2]||0);
+    $("hud-balls-total").textContent=bt;
+    var bc=$("hud-balls-chip");
+    if(bc) bc.title="精灵球 · 普通×"+(S.balls[0]||0)+" · 超级×"+(S.balls[1]||0)+" · 精英×"+(S.balls[2]||0);
+  }
   $("hud-party").textContent=S.party.length+"/"+PARTY_MAX;
   var own=(typeof dexDiscoveredCount==="function")?dexDiscoveredCount():Object.keys(S.discovered).length;
   $("hud-dex").textContent=own+"/"+SPECIES.length;
   if($("btn-dex")){
     var _unc=(typeof unclaimedDexCount==="function")?unclaimedDexCount():0;
-    $("btn-dex").textContent=_unc>0?("图鉴 🎁"+_unc):"图鉴";
+    $("btn-dex").textContent=_unc>0?("📖 图鉴 🎁"+_unc):"📖 图鉴";
   }
   if($("btn-home")){
     var _eggN=(typeof readyEggCount==="function")?readyEggCount():0;

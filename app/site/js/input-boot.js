@@ -115,8 +115,14 @@ function renderStarter(){
     var ty=document.createElement("span");
     ty.className=typeClass(sp);
     ty.textContent=typeText(sp);
-    var mv=document.createElement("div"); mv.className="moves";
-    mv.textContent="初始技能："+((spPools(sp).p0||sp.moves||[]).slice(0,SKILL_SLOTS).map(function(m){return MOVES[m]?MOVES[m].name:m;}).join(" / "));
+    var mv=document.createElement("div"); mv.className="st-moves";
+    (spPools(sp).p0||sp.moves||[]).slice(0,SKILL_SLOTS).forEach(function(m){
+      var mo=MOVES[m];
+      var pill=document.createElement("span");
+      pill.className="st-mv type-tag t-"+((mo&&mo.type)||"nor");
+      pill.textContent=mo?mo.name:m;
+      mv.appendChild(pill);
+    });
     var src=document.createElement("div"); src.className="src";
     src.textContent=(sp.pk?"宝可梦":sp.kz?"洛克王国":"")+" · HP "+sp.hpBase;
     card.appendChild(big); card.appendChild(nm); card.appendChild(ty); card.appendChild(mv); card.appendChild(src);
@@ -221,6 +227,9 @@ function cleanupActiveOverlaysAndTimers(){
   ["screen-battle","swap-panel","panel-dex","panel-shop","panel-blackmarket","panel-item-use","panel-hosp","panel-home","panel-petinfo","panel-learn","panel-evo","panel-trainer","panel-worldmap","panel-gym","panel-minimap","panel-sign","panel-confirm","enc-panel"].forEach(function(id){
     if($(id)) $(id).classList.add("hidden");
   });
+  if(typeof syncAuthBodyClass==="function") syncAuthBodyClass(false);
+  if($("hud")) $("hud").classList.remove("drawer-open");
+  if($("hud-more-menu")) $("hud-more-menu").classList.add("hidden");
 }
 function bindAuthControls(){
   if($("title-account")) $("title-account").addEventListener("click",function(){ openAuthModal(); });
@@ -259,6 +268,7 @@ function bindAuthControls(){
       btn.disabled=false;
       storeAuthToken(res.token, res.username);
       $("panel-auth").classList.add("hidden");
+      if(typeof syncAuthBodyClass==="function") syncAuthBodyClass(false);
       var cloud=res.save, usedGuest=false;
       if(isReg && !cloud){
         var guestSave=load(SAVE_KEY);
@@ -388,7 +398,38 @@ if($("gym-ok")) $("gym-ok").addEventListener("click",function(){
   if(_t && !B) beginGymBattle(_t);
 });
   document.querySelectorAll("[data-close]").forEach(function(b){
-    b.addEventListener("click",function(){ hideMoveInfo(); if(b.dataset.close==="panel-home") stopHomeTick(); $(b.dataset.close).classList.add("hidden"); });
+    b.addEventListener("click",function(){
+      hideMoveInfo();
+      var cid=b.dataset.close;
+      if(cid==="panel-home") stopHomeTick();
+      if(cid==="panel-auth" && typeof syncAuthBodyClass==="function") syncAuthBodyClass(false);
+      $(cid).classList.add("hidden");
+    });
+  });
+  if($("btn-hud-more") && $("hud-more-menu")){
+    $("btn-hud-more").addEventListener("click",function(e){
+      e.stopPropagation();
+      $("hud-more-menu").classList.toggle("hidden");
+    });
+    $("hud-more-menu").addEventListener("click",function(e){
+      if(e.target && e.target.closest && e.target.closest("button")) $("hud-more-menu").classList.add("hidden");
+    });
+  }
+  if($("btn-hud-drawer") && $("hud")){
+    $("btn-hud-drawer").addEventListener("click",function(e){
+      e.stopPropagation();
+      $("hud").classList.toggle("drawer-open");
+    });
+    $("hud").querySelectorAll(".btns button").forEach(function(nb){
+      if(nb.id==="btn-hud-more" || nb.id==="btn-hud-drawer") return;
+      nb.addEventListener("click",function(){ $("hud").classList.remove("drawer-open"); });
+    });
+  }
+  document.addEventListener("click",function(e){
+    if($("hud-more-menu") && !$("hud-more-menu").classList.contains("hidden")){
+      if(!e.target.closest("#hud-more-menu") && !e.target.closest("#btn-hud-more")) $("hud-more-menu").classList.add("hidden");
+    }
+    if($("hud") && $("hud").classList.contains("drawer-open") && !e.target.closest("#hud")) $("hud").classList.remove("drawer-open");
   });
   if($("btn-mute")){
     $("btn-mute").textContent=SFX_MUTED?"🔇":"🔊";
@@ -439,10 +480,13 @@ if($("gym-ok")) $("gym-ok").addEventListener("click",function(){
       }
     }
     if(e.key==="Escape"){
-      var escOrder=["panel-evo","panel-confirm","panel-learn","panel-petinfo","panel-item-use","enc-panel","panel-home","panel-sign","panel-minimap","panel-dex","panel-shop","panel-hosp","panel-blackmarket","panel-trainer","panel-worldmap","panel-gym"];
+      if($("hud-more-menu")) $("hud-more-menu").classList.add("hidden");
+      if($("hud")) $("hud").classList.remove("drawer-open");
+      var escOrder=["panel-auth","panel-evo","panel-confirm","panel-learn","panel-petinfo","panel-item-use","enc-panel","panel-home","panel-sign","panel-minimap","panel-dex","panel-shop","panel-hosp","panel-blackmarket","panel-trainer","panel-worldmap","panel-gym"];
       for(var ei=0;ei<escOrder.length;ei++){
         var eid=escOrder[ei], eel=$(eid);
         if(eel && !eel.classList.contains("hidden")){
+          if(eid==="panel-auth"){ if($("auth-close") && !$("auth-close").classList.contains("hidden")){ eel.classList.add("hidden"); if(typeof syncAuthBodyClass==="function") syncAuthBodyClass(false); } break; }
           if(eid==="panel-evo") deferBranchEvo();
           else if(eid==="panel-confirm"){ _confirmCb=null; eel.classList.add("hidden"); }
           else if(eid==="panel-learn"){ if(learnDlg&&learnDlg.mode==="learn") skipLearn(); else closeLearnDialog(); }

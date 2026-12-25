@@ -129,7 +129,7 @@ function drawMinimapFog(g, W, H, wk){
       for(var fx=0;fx<FOG_W;fx++){
         var bit=fy*FOG_W+fx, rev=((buf[bit>>3]>>(bit&7))&1), o=(bit<<2);
         if(rev){ d[o+3]=0; }
-        else{ d[o]=14; d[o+1]=24; d[o+2]=34; d[o+3]=249; }
+        else{ d[o]=16; d[o+1]=28; d[o+2]=38; d[o+3]=162; }
       }
     }
     _fogMmCtx.putImageData(img, 0, 0);
@@ -159,13 +159,19 @@ function drawWorldFog(camX, camY, w, h){
     for(var rx=0;rx<cw;rx++){
       var gx=(cx0+rx)*FOG_CELL+1, rev=isGlobalFogRevealed(gx, gy), o=((ry*cw+rx)<<2);
       if(rev){ d[o+3]=0; }
-      else{ d[o]=14; d[o+1]=24; d[o+2]=34; d[o+3]=244; }
+      else{ d[o]=16; d[o+1]=28; d[o+2]=36; d[o+3]=210; }
     }
   }
   _fogViewCtx.putImageData(img, 0, 0);
   ctx.save();
   ctx.imageSmoothingEnabled=true;
   ctx.drawImage(_fogViewCv, 0, 0, cw, ch, (cx0*FOG_CELL-camX)*TILE, (cy0*FOG_CELL-camY)*TILE, cw*FOG_CELL*TILE, ch*FOG_CELL*TILE);
+  var vg=ctx.createRadialGradient(w*0.5,h*0.5,Math.min(w,h)*0.40,w*0.5,h*0.5,Math.hypot(w,h)*0.52);
+  vg.addColorStop(0,"rgba(12,26,22,0)");
+  vg.addColorStop(0.76,"rgba(12,26,22,0)");
+  vg.addColorStop(1,"rgba(12,26,22,0.14)");
+  ctx.fillStyle=vg;
+  ctx.fillRect(0,0,w,h);
   ctx.restore();
 }
 
@@ -377,6 +383,14 @@ function drawMinimapMarkers(g,W,H,big){
   var rw=g.measureText(rTag).width+(big?18:10);
   g.fillStyle="rgba(15,23,42,.78)"; g.fillRect(6,6,rw,big?24:16);
   g.fillStyle="#fde68a"; g.fillText(rTag,12,big?11:8);
+  var cr=big?13:9, ccx=W-cr-6, ccy=cr+6;
+  g.beginPath(); g.arc(ccx,ccy,cr,0,Math.PI*2); g.fillStyle="rgba(15,23,42,.72)"; g.fill();
+  g.lineWidth=1; g.strokeStyle="rgba(255,255,255,.45)"; g.stroke();
+  g.beginPath(); g.moveTo(ccx,ccy-cr*0.62); g.lineTo(ccx+cr*0.30,ccy-cr*0.04); g.lineTo(ccx-cr*0.30,ccy-cr*0.04); g.closePath();
+  g.fillStyle="#f5b82e"; g.fill();
+  g.font=(big?"bold 10px sans-serif":"bold 8px sans-serif");
+  g.textAlign="center"; g.textBaseline="middle"; g.fillStyle="#f8fafc";
+  g.fillText("N",ccx,ccy+cr*0.34);
 }
 function buildMinimapBase(){
   var cv=$("minimap"); if(!cv || !renderTerrainToCanvas(cv)) return;

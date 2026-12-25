@@ -87,6 +87,8 @@ function resolveSp(x){
   if(typeof x==="object") return x;
   return byId(String(x));
 }
+var BATTLE_PAD_MAP={plain:"pad_grass",forest:"pad_grass",flower:"pad_grass",desert:"pad_sand",ocean:"pad_sand",snow:"pad_snow",mine:"pad_rock",volcano:"pad_rock",water:"pad_water",gym:"pad_arena",league:"pad_arena"};
+var _bWipeTmr=null;
 function battleStageTheme(){
   if(B && B.mode==="trainer"){
     if(TB && TB.league) return "st-league";
@@ -108,7 +110,13 @@ function openBattle(mode, enemy){
   ensureFighter(selfPet());
   B.sPP=selfPet().pp;
   var stg=$("battle-stage");
-  if(stg) stg.className="battle-stage "+battleStageTheme();
+  if(stg){
+    var bTheme=battleStageTheme(), bKey=bTheme.replace(/^st-/,"")||"plain";
+    var bPad=BATTLE_PAD_MAP[bKey]||"pad_grass", qv=encodeURIComponent(GAME_VERSION);
+    stg.className="battle-stage "+bTheme;
+    stg.style.setProperty("--arena-img",'url("../assets/arena/arena_'+bKey+'.webp?v='+qv+'")');
+    stg.style.setProperty("--pad-img",'url("../assets/arena/'+bPad+'.webp?v='+qv+'")');
+  }
   var vfx=$("battle-vfx"); if(vfx) vfx.textContent="";
   ["enemy-sprite","self-sprite"].forEach(function(id){
     var el=$(id); if(el) el.classList.remove("faint","absorbing","lunge-s","lunge-e","hit-flash");
@@ -149,7 +157,14 @@ function openBattle(mode, enemy){
       : ("切磋开始！"+leadSp().name+" 对上 "+enemy.sp.name+"。")));
   if(eSh) shinyJingle();
   renderMoveRow(); renderItemRow(); renderSwapRow(); refreshHP();
-  $("screen-battle").classList.remove("hidden");
+  var sb=$("screen-battle");
+  if(sb){
+    sb.classList.remove("hidden","battle-entering");
+    void sb.offsetWidth;
+    sb.classList.add("battle-entering");
+    if(_bWipeTmr) clearTimeout(_bWipeTmr);
+    _bWipeTmr=setTimeout(function(){ _bWipeTmr=null; if($("screen-battle")) $("screen-battle").classList.remove("battle-entering"); }, 440);
+  }
 }
 function initFighter(sp, lv, trait, owner, shiny){
   var spObj=resolveSp(sp);                /* 兼容传入 id 或 SPECIES 条目 */

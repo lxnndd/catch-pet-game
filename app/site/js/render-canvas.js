@@ -18,22 +18,58 @@ function draw(){
   var isSeaT=function(tv){ return tv===T.WATER||tv===T.DEEP; };
   var heroDrawRow=Math.round(visGy);
 
-  /* Pass 1：地表、道路、水域、沙滩、广场与动态水面/高草丛 */
+  /* Pass 1：按世界坐标无缝铺贴地表纹理 + 羽化过渡边 + 动态水面/高草丛 */
+  var _isGrassN=function(tv){ return tv===T.GRASS||tv===T.TALL||tv===T.FLOWER; };
+  var _fillTex=function(key,wx,wy,fb,tint){
+    var pat=typeof getWorldPattern==="function"?getWorldPattern(key):null;
+    ctx.fillStyle=pat||fb;
+    ctx.fillRect(wx,wy,TILE+0.6,TILE+0.6);
+    if(tint){ ctx.fillStyle=tint; ctx.fillRect(wx,wy,TILE+0.6,TILE+0.6); }
+  };
+  var _drawGrassFeather=function(wx,wy,gx,gy,col,tufts){
+    var fz=7;
+    var nU=_isGrassN(globalTileAt(gx,gy-1)), nD=_isGrassN(globalTileAt(gx,gy+1));
+    var nL=_isGrassN(globalTileAt(gx-1,gy)), nR=_isGrassN(globalTileAt(gx+1,gy));
+    var gr, _ti2, _hv2=hs(gx,gy);
+    if(nU){
+      gr=ctx.createLinearGradient(0,wy,0,wy+fz); gr.addColorStop(0,col); gr.addColorStop(1,"rgba(124,201,115,0)");
+      ctx.fillStyle=gr; ctx.fillRect(wx,wy,TILE,fz);
+      if(tufts){ ctx.fillStyle=col; for(_ti2=0;_ti2<3;_ti2++){ ctx.beginPath(); ctx.ellipse(wx+6+_ti2*12+((_hv2>>_ti2)&3),wy+1,5,2.4,0,0,Math.PI*2); ctx.fill(); } }
+    }
+    if(nD){
+      gr=ctx.createLinearGradient(0,wy+TILE,0,wy+TILE-fz); gr.addColorStop(0,col); gr.addColorStop(1,"rgba(124,201,115,0)");
+      ctx.fillStyle=gr; ctx.fillRect(wx,wy+TILE-fz,TILE,fz);
+      if(tufts){ ctx.fillStyle=col; for(_ti2=0;_ti2<3;_ti2++){ ctx.beginPath(); ctx.ellipse(wx+8+_ti2*12+((_hv2>>(_ti2+1))&3),wy+TILE-1,5,2.4,0,0,Math.PI*2); ctx.fill(); } }
+    }
+    if(nL){
+      gr=ctx.createLinearGradient(wx,0,wx+fz,0); gr.addColorStop(0,col); gr.addColorStop(1,"rgba(124,201,115,0)");
+      ctx.fillStyle=gr; ctx.fillRect(wx,wy,fz,TILE);
+      if(tufts){ ctx.fillStyle=col; for(_ti2=0;_ti2<3;_ti2++){ ctx.beginPath(); ctx.ellipse(wx+1,wy+6+_ti2*12+((_hv2>>_ti2)&3),2.4,5,0,0,Math.PI*2); ctx.fill(); } }
+    }
+    if(nR){
+      gr=ctx.createLinearGradient(wx+TILE,0,wx+TILE-fz,0); gr.addColorStop(0,col); gr.addColorStop(1,"rgba(124,201,115,0)");
+      ctx.fillStyle=gr; ctx.fillRect(wx+TILE-fz,wy,fz,TILE);
+      if(tufts){ ctx.fillStyle=col; for(_ti2=0;_ti2<3;_ti2++){ ctx.beginPath(); ctx.ellipse(wx+TILE-1,wy+8+_ti2*12+((_hv2>>(_ti2+1))&3),2.4,5,0,0,Math.PI*2); ctx.fill(); } }
+    }
+  };
+  ctx.save();
+  ctx.translate(-camX*TILE, -camY*TILE);
   for(var gy=r0;gy<=r1;gy++){ for(var gx=t0;gx<=t1;gx++){
     var gs=globalSectorAt(gx,gy);
     if(!gs) continue;
     var sec=gs.sec, smap=sec.map, sreg=sec.reg, stowns=sec.towns;
     var th=WORLD_THEME[gs.wk]||WORLD_THEME.kanto;
+    var gTex=th.grassTex||"tex_grass_temperate", gTint=th.grassTint||"";
     var x=gs.lx, y=gs.ly, idx=gs.idx, v=smap[idx], hv=hs(gx,gy);
-    var px=(gx-camX)*TILE, py=(gy-camY)*TILE;
+    var px=gx*TILE, py=gy*TILE;
     var baseSand=(v===T.TREE)&&((globalTileAt(gx,gy-1)===T.SAND)||(globalTileAt(gx,gy+1)===T.SAND)||(globalTileAt(gx-1,gy)===T.SAND)||(globalTileAt(gx+1,gy)===T.SAND));
     var baseSnow=(v===T.TREE||v===T.ROCK)&&(sreg[idx]==="snow"&&th.snowOk);
     if(baseSand){
-      ctx.fillStyle=((gx+gy)&1)?th.sand1:th.sand2; ctx.fillRect(px,py,TILE,TILE);
+      _fillTex("tex_sand",px,py,th.sand1,"");
     }else if(baseSnow){
-      ctx.fillStyle="#e2eef9"; ctx.fillRect(px,py,TILE,TILE);
+      _fillTex("tex_snow",px,py,"#e2eef9","");
     }else{
-      ctx.fillStyle=((gx+gy)&1)?th.grass1:th.grass2; ctx.fillRect(px,py,TILE,TILE);
+      _fillTex(gTex,px,py,th.grass1,gTint);
     }
     if(v===T.GRASS && (hv&7)===0){
       ctx.fillStyle=th.tall1;
@@ -41,25 +77,21 @@ function draw(){
       ctx.fillRect(px+(hv%18)+9,py+((hv>>2)%14)+7,2,5);
     }
     else if(v===T.PATH){
-      ctx.fillStyle=th.road1; ctx.fillRect(px,py,TILE,TILE);
-      ctx.fillStyle=th.road2;
-      if((hv&3)===0) ctx.fillRect(px+5+(hv%12),py+7,4,3);
-      if((hv&3)===2) ctx.fillRect(px+12+(hv%10),py+TILE-10,4,3);
-      ctx.fillStyle=th.grass1;
-      if(globalTileAt(gx,gy-1)===T.GRASS) ctx.fillRect(px,py,TILE,2);
-      if(globalTileAt(gx,gy+1)===T.GRASS) ctx.fillRect(px,py+TILE-2,TILE,2);
-      if(globalTileAt(gx-1,gy)===T.GRASS) ctx.fillRect(px,py,2,TILE);
-      if(globalTileAt(gx+1,gy)===T.GRASS) ctx.fillRect(px+TILE-2,py,2,TILE);
+      _fillTex("tex_dirt_path",px,py,th.road1,"");
+      _drawGrassFeather(px,py,gx,gy,th.grass1,true);
     }
     else if(v===T.SAND){
-      ctx.fillStyle=((gx+gy)&1)?th.sand1:th.sand2; ctx.fillRect(px,py,TILE,TILE);
-      ctx.fillStyle="rgba(255,250,225,0.45)"; ctx.fillRect(px+4+(hv%12),py+8,8,2);
-      ctx.fillStyle="rgba(182,140,72,0.35)"; ctx.fillRect(px+8+((hv>>1)%12),py+20,6,2);
-      if((hv&15)===3){ ctx.fillStyle="#fff6e0"; ctx.fillRect(px+14,py+13,4,3); }
+      _fillTex("tex_sand",px,py,th.sand1,"");
+      if((hv&15)===3){ ctx.fillStyle="rgba(255,248,224,0.85)"; ctx.fillRect(px+14,py+13,4,3); }
+      _drawGrassFeather(px,py,gx,gy,th.grass1,false);
     }
     else if(v===T.TALL){
-      var tsw=Math.sin(time+gx*0.7+gy*0.4)*0.9;
-      if(!drawArtSprite(ART.tall_grass, px+TILE/2+tsw, py+TILE*1.02, TILE*1.06, TILE*1.04)){
+      var tsw=Math.sin(time+gx*0.7+gy*0.4)*1.0;
+      var tgKey=["tall_grass_a","tall_grass_b","tall_grass_c"][hv%3];
+      var tgImg=(ART[tgKey]&&ART[tgKey]._ok)?ART[tgKey]:ART.tall_grass;
+      var tgSc=0.96+((hv>>2)&7)*0.025;
+      var tgOx=((hv&3)-1.5)*2.0, tgOy=(((hv>>4)&3)-1.5)*1.4;
+      if(!drawArtSprite(tgImg, px+TILE/2+tgOx+tsw, py+TILE*1.04+tgOy, TILE*1.24*tgSc, TILE*1.18*tgSc)){
         ctx.fillStyle=th.tall2; ctx.fillRect(px+2,py+TILE-6,TILE-4,5);
         for(var g=0;g<4;g++){
           var gx2=px+3+g*Math.round((TILE-6)/4);
@@ -69,7 +101,7 @@ function draw(){
       }
     }
     else if(v===T.WATER){
-      ctx.fillStyle=th.water1; ctx.fillRect(px,py,TILE,TILE);
+      ctx.fillStyle=th.water1; ctx.fillRect(px,py,TILE+0.6,TILE+0.6);
       ctx.fillStyle=th.water2; var wx=Math.sin(time+gx*0.9+gy)*3.5;
       ctx.fillRect(px+6+wx,py+9,11,2); ctx.fillRect(px+11-wx,py+TILE-11,9,2);
       ctx.fillStyle="rgba(255,255,255,0.68)";
@@ -81,12 +113,12 @@ function draw(){
       if(!isSeaT(tR) && tR!==T.BRIDGE) ctx.fillRect(px+TILE-3,py,3,TILE);
     }
     else if(v===T.DEEP){
-      ctx.fillStyle=th.deep1; ctx.fillRect(px,py,TILE,TILE);
+      ctx.fillStyle=th.deep1; ctx.fillRect(px,py,TILE+0.6,TILE+0.6);
       ctx.fillStyle=th.deep2; var dg=Math.sin(time*0.7+gx*0.6+gy*0.9)*4;
       ctx.fillRect(px+6+dg,py+10,12,2); ctx.fillRect(px+11-dg,py+TILE-10,10,2);
     }
     else if(v===T.WATERFALL){
-      ctx.fillStyle="#2f95dc"; ctx.fillRect(px,py,TILE,TILE);
+      ctx.fillStyle="#2f95dc"; ctx.fillRect(px,py,TILE+0.6,TILE+0.6);
       var wf=(time*26)%TILE;
       ctx.fillStyle="#82dcfb";
       for(var wfi=0;wfi<3;wfi++){
@@ -105,7 +137,7 @@ function draw(){
       }
     }
     else if(v===T.BRIDGE){
-      ctx.fillStyle=th.water1; ctx.fillRect(px,py,TILE,TILE);
+      ctx.fillStyle=th.water1; ctx.fillRect(px,py,TILE+0.6,TILE+0.6);
       var bL=globalTileAt(gx-1,gy), bR=globalTileAt(gx+1,gy), bU=globalTileAt(gx,gy-1), bD=globalTileAt(gx,gy+1);
       var horiz=(bL===T.BRIDGE||bL===T.PATH||bL===T.STREET)||(bR===T.BRIDGE||bR===T.PATH||bR===T.STREET);
       var vert=(bU===T.BRIDGE||bU===T.PATH||bU===T.STREET)||(bD===T.BRIDGE||bD===T.PATH||bD===T.STREET);
@@ -123,7 +155,6 @@ function draw(){
       }
     }
     else if(v===T.FLOWER){
-      ctx.fillStyle=th.grass1; ctx.fillRect(px,py,TILE,TILE);
       var flCols=["#ff7aa8","#ffd95a","#fff5fa","#ff9f59","#8cd9ff"];
       var sway=Math.sin(time*1.8+gx+gy)*1.2;
       for(var fl=0;fl<4;fl++){
@@ -135,42 +166,38 @@ function draw(){
       }
     }
     else if(v===T.LAVA){
-      ctx.fillStyle="#bd3b20"; ctx.fillRect(px,py,TILE,TILE);
-      ctx.fillStyle="#ef8435"; var lg=Math.sin(time*2+gx+gy)*3;
-      ctx.fillRect(px+7+lg,py+8,9,3); ctx.fillRect(px+11-lg,py+TILE-11,10,3);
-      ctx.fillStyle="#ffd05e"; ctx.fillRect(px+9+lg,py+9,4,2);
+      _fillTex("tex_lava",px,py,"#bd3b20","");
+      var la=0.08+Math.sin(time*2.2+gx*0.6+gy*0.6)*0.06;
+      ctx.fillStyle="rgba(255,190,70,"+la.toFixed(3)+")"; ctx.fillRect(px,py,TILE+0.6,TILE+0.6);
     }
     else if(v===T.STREET || v===T.HOSP || v===T.GYM || v===T.LEAGUE || ((v===T.HOUSE || v===T.SIGN) && (globalTileAt(gx-1,gy)===T.STREET || globalTileAt(gx+1,gy)===T.STREET || globalTileAt(gx,gy-1)===T.STREET || globalTileAt(gx,gy+1)===T.STREET))){
-      ctx.fillStyle="#c9c2b4"; ctx.fillRect(px,py,TILE,TILE);
-      ctx.fillStyle="#b6afa0"; ctx.fillRect(px+2,py+2,TILE-4,TILE-4);
-      ctx.fillStyle="#d9d2c5"; ctx.fillRect(px+5,py+5,7,5); ctx.fillRect(px+TILE-13,py+TILE-12,7,5);
+      _fillTex("tex_town_stone",px,py,"#c9c2b4","");
+      _drawGrassFeather(px,py,gx,gy,th.grass1,false);
     }
     else if(v===T.HOUSE || v===T.BLACKMARKET){
-      if(sreg[idx]==="snow"&&th.snowOk){ ctx.fillStyle="#e2eef9"; }
-      else if(sreg[idx]==="ocean"||(sreg[idx]==="desert"&&th.desertOk)){ ctx.fillStyle=((gx+gy)&1)?th.sand1:th.sand2; }
-      else{ ctx.fillStyle=((gx+gy)&1)?th.grass1:th.grass2; }
-      ctx.fillRect(px,py,TILE,TILE);
+      if(sreg[idx]==="snow"&&th.snowOk) _fillTex("tex_snow",px,py,"#e2eef9","");
+      else if(sreg[idx]==="ocean"||(sreg[idx]==="desert"&&th.desertOk)) _fillTex("tex_sand",px,py,th.sand1,"");
+      else _fillTex(gTex,px,py,th.grass1,gTint);
     }
     else if(v===T.TOWN){
-      var _tc="#d9d3c5", _tc2="#c9c2b2";
+      var _tc="#d9d3c5";
       for(var _ti=0;_ti<stowns.length;_ti++){
         var _tt=stowns[_ti];
-        if(Math.abs(x-_tt.x)<=11 && Math.abs(y-_tt.y)<=9){ _tc=GYM_COLOR[_tt.gymType]||_tc; _tc2=GYM_COLOR2[_tt.gymType]||_tc2; break; }
+        if(Math.abs(x-_tt.x)<=11 && Math.abs(y-_tt.y)<=9){ _tc=GYM_COLOR[_tt.gymType]||_tc; break; }
       }
-      ctx.fillStyle=_tc; ctx.fillRect(px,py,TILE,TILE);
-      ctx.fillStyle=_tc2; ctx.fillRect(px+3,py+3,TILE-6,TILE-6);
+      _fillTex("tex_town_stone",px,py,"#c9c2b4","");
+      ctx.save(); ctx.globalAlpha=0.20; ctx.fillStyle=_tc; ctx.fillRect(px,py,TILE+0.6,TILE+0.6); ctx.restore();
     }
     else if(v===T.ROCKFLOOR){
-      ctx.fillStyle="#b9b0a2"; ctx.fillRect(px,py,TILE,TILE);
-      ctx.fillStyle="#a69d8e"; ctx.fillRect(px+3,py+4,8,6); ctx.fillRect(px+16,py+17,10,7);
-      ctx.fillStyle="#cdc4b6"; ctx.fillRect(px+7,py+21,6,4);
+      _fillTex("tex_cave_rock",px,py,"#b9b0a2","");
+      _drawGrassFeather(px,py,gx,gy,th.grass1,false);
     }
     else if(v===T.SNOW){
-      ctx.fillStyle="#eef5fc"; ctx.fillRect(px,py,TILE,TILE);
-      ctx.fillStyle="#d5e4f4"; ctx.fillRect(px+4,py+6,10,3); ctx.fillRect(px+15,py+TILE-11,10,3);
-      ctx.fillStyle="#ffffff"; ctx.fillRect(px+8,py+18,6,2);
+      _fillTex("tex_snow",px,py,"#eef5fc","");
+      _drawGrassFeather(px,py,gx,gy,th.grass1,false);
     }
   }}
+  ctx.restore();
 
   /* Pass 2：按行 Y 排序的 2.5D 立体建筑、山岩、树木、沙尘粒、NPC 与奔跑主角 */
   var _badges=[];

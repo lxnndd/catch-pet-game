@@ -5,7 +5,8 @@
 #panel-learn{z-index:74;}
 #panel-confirm{z-index:75;}
 #panel-evo{z-index:76;}
-#panel-auth{z-index:80;}
+#panel-auth{z-index:80; background:rgba(12,34,30,.72); backdrop-filter:blur(12px); -webkit-backdrop-filter:blur(12px);}
+body.auth-open .title-logo-wrap, body.auth-open .title-save, body.auth-open .title-account, body.auth-open .title-actions{opacity:0; pointer-events:none; transition:opacity .15s;}
 #panel-dex .modal{max-width:640px;}
 #panel-shop .modal{max-width:580px;}
 #panel-home .modal{max-width:680px;}
@@ -19,7 +20,7 @@
 .x-btn{background:#e7f0dd; color:var(--ink); border-radius:10px; min-width:38px; min-height:38px; font-size:17px; font-weight:800;}
 .x-btn:hover{background:#d8e7c9;}
 .modal-body{padding:14px 16px 18px; overflow-y:auto;}
-.dex-note{font-size:12.5px; color:#5c7f68; margin:0 0 10px;}
+.dex-note{font-size:13px; color:#4a6858; margin:0 0 10px;}
 .tab-row{display:flex; gap:8px; margin-bottom:12px;}
 .tab-btn{
   flex:1; border-radius:12px; padding:10px; min-height:42px; font-size:14px; font-weight:800;
@@ -367,11 +368,12 @@
 .sp.shiny-sp{animation:shinyPulse 2.2s ease-in-out infinite;}
 .dex-card .face{font-size:42px; line-height:1.15; margin-top:10px;}
 .dex-card .face .pet-avatar{width:54px; height:54px;}
-.dex-card.sil .face{filter:brightness(0) opacity(.62);}
+.dex-card.sil{background:repeating-linear-gradient(135deg,#f3f7ee 0 8px,#e9f0e2 8px 16px);}
+.dex-card.sil .face{filter:brightness(0) opacity(.58);}
 .dex-card .nm{font-weight:800; font-size:13.5px; margin-top:4px; color:var(--ink);}
 .dex-card .dc-types{display:flex; justify-content:center; gap:3px; flex-wrap:wrap; margin-top:4px;}
-.dex-card .dc-types .type-tag{font-size:10px; margin:0; padding:0 6px;}
-.dex-card .meta{font-size:11px; color:#688877; margin-top:3px;}
+.dex-card .dc-types .type-tag{font-size:12px; margin:0; padding:0 6px;}
+.dex-card .meta{font-size:12px; color:#4a6858; margin-top:3px;}
 /* 账号与地区格子 */
 .title-account{
   display:inline-flex; align-items:center; gap:8px; padding:6px 14px; border-radius:999px;
@@ -538,30 +540,33 @@
 @keyframes ballArc{0%{left:20%;top:72%;transform:translate(-50%,-50%) scale(.85) rotate(0deg);}45%{left:50%;top:22%;transform:translate(-50%,-50%) scale(1.12) rotate(240deg);}100%{left:75%;top:38%;transform:translate(-50%,-50%) scale(1) rotate(540deg);}}
 @keyframes ballWobble{0%,100%{transform:translate(-50%,-50%) rotate(0deg);}25%{transform:translate(-50%,-50%) rotate(-18deg);}75%{transform:translate(-50%,-50%) rotate(18deg);}}
 @media (prefers-reduced-motion: reduce){
-  .title-logo,.title-bg,.title-motes span,.ranch-ava,.ranch-exp-pop,.egg-sprite,.nursery-heart,.enc-avatar-wrap .enc-emoji,.sp.shiny-sp,.sp.shake,.sp.faint,.sp.lunge-s,.sp.lunge-e,.pball.throw,.pball.wobble{animation:none !important;}
+  .title-logo,.title-bg,.title-motes span,.ranch-ava,.ranch-exp-pop,.egg-sprite,.nursery-heart,.enc-avatar-wrap .enc-emoji,.sp.shiny-sp,.sp.shake,.sp.faint,.sp.lunge-s,.sp.lunge-e,.pball.throw,.pball.wobble,#screen-battle.battle-entering .battle-wipe{animation:none !important;}
   #toast,.hpbar>i{transition:none;}
 }
 @media (max-width:520px){
   .pet-row .acts{width:100%; justify-content:flex-start;}
-/* v18：窄屏把对战卡片整体压紧，保证球/换宠/逃跑都在一屏内 */
-  .battle-card{padding:9px 9px 8px; gap:5px; max-height:96dvh;}
-  .battle-stage{height:218px;}
-  .arena-pad.pad-e{right:2%; top:78px; width:44%; height:36px;}
-  .arena-pad.pad-s{left:2%; bottom:6px; width:44%; height:38px;}
-  .b-hud{width:49%; padding:5px 7px; border-radius:11px;}
-  .b-hud.hud-e{left:6px; top:6px;}
-  .b-hud.hud-s{right:6px; bottom:6px;}
-  .battle-stage .side-e{right:3%; top:8px;}
-  .battle-stage .side-s{left:3%; bottom:12px;}
-  .battle-stage .side-e .sp,.battle-stage .side-s .sp{font-size:60px;}
-  .battle-stage .side-e .sp .pet-avatar{width:68px; height:68px;}
-  .battle-stage .side-s .sp .pet-avatar{width:72px; height:72px;}
-  .battle-stage .shadow-ell{width:64px; height:9px;}
-  .battle-stage .side-name{font-size:11.5px;}
+  .battle-card{padding:0; gap:0; max-height:100dvh;}
+  .battle-head{top:calc(6px + env(safe-area-inset-top)); left:8px; right:8px; padding:5px 9px; font-size:13px;}
+  .battle-stage{min-height:220px;}
+  .arena-pad.pad-e{right:4%; top:44%; width:46vw; height:86px;}
+  .arena-pad.pad-s{left:2%; bottom:6%; width:48vw; height:94px;}
+  .b-hud{width:48%; padding:6px 8px; border-radius:12px;}
+  .b-hud.hud-e{left:8px; top:calc(52px + env(safe-area-inset-top));}
+  .b-hud.hud-s{right:8px; bottom:10px;}
+  .battle-stage .side-e{right:calc(4% + 23vw); top:calc(44% + 42px);}
+  .battle-stage .side-s{left:calc(2% + 24vw); bottom:calc(6% + 46px);}
+  .battle-stage .side-e .sp,.battle-stage .side-s .sp{font-size:74px;}
+  .battle-stage .side-e .sp .pet-avatar{width:88px; height:88px;}
+  .battle-stage .side-s .sp .pet-avatar{width:94px; height:94px;}
+  .battle-stage .shadow-ell{width:70px; height:10px;}
+  .battle-stage .side-name{font-size:12px;}
   .battle-stage .hpbar{height:8px;}
-  .battle-stage .hp-txt{font-size:10.5px;}
-  #battle-log{font-size:12px; padding:5px 7px; max-height:54px; overflow-y:auto;}
-  .battle-tip{font-size:11px;}
-  .move-btn{font-size:12px; padding:6px 7px;}
-  .item-btn{font-size:12px; padding:5px 6px;}
+  .battle-stage .hp-txt{font-size:12px;}
+  .battle-dock{padding:8px 9px calc(10px + env(safe-area-inset-bottom));}
+  .battle-dock-inner{gap:5px;}
+  #battle-log{font-size:12px; padding:5px 8px; max-height:54px; overflow-y:auto;}
+  .battle-tip{font-size:12px;}
+  .move-btn{font-size:13px; padding:7px 8px; min-height:46px;}
+  .move-btn small{font-size:11.5px;}
+  .item-btn{font-size:12px; padding:5px 8px; min-height:36px;}
 }

@@ -3,10 +3,10 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="version" content="1.5.0">
+<meta name="version" content="1.6.0">
 <title>抓宠游戏</title>
-<link rel="stylesheet" href="css/base.css?v=1.5.0">
-<link rel="stylesheet" href="css/modals.css?v=1.5.0">
+<link rel="stylesheet" href="css/base.css?v=1.6.0">
+<link rel="stylesheet" href="css/modals.css?v=1.6.0">
 </head>
 <body>
 <div id="app">
@@ -44,29 +44,30 @@
     <div id="stage">
       <div id="hud">
         <div class="stats">
-          <span class="chip">🎖️<b id="hud-lead">—</b></span>
-          <span class="chip">🪙<b id="hud-coins">0</b></span>
-          <span class="chip">🎟️<b id="hud-tokens">0</b></span>
-          <span class="chip buff hidden" id="hud-repel-chip">🧴<b id="hud-repel">0</b></span>
-          <span class="chip buff hidden" id="hud-amulet-chip">🍀<b id="hud-amulet">0</b></span>
-          <span class="chip buff hidden" id="hud-exp-chip">🥚<b id="hud-exp">0</b></span>
-          <span class="chip">⚪<b id="hud-b0">0</b></span>
-          <span class="chip">🔵<b id="hud-b1">0</b></span>
-          <span class="chip">🟣<b id="hud-b2">0</b></span>
-          <span class="chip" id="hud-party-chip" title="收放随身宠物" style="cursor:pointer;">🎒<b id="hud-party">0/6</b></span>
-          <span class="chip">📖<b id="hud-dex">0/60</b></span>
-          <span class="chip">🏅<b id="hud-badges">0/8</b></span>
+          <span class="chip" title="金币"><svg class="h-ico" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8" fill="#f5b82e" stroke="#a96909" stroke-width="1.6"/><circle cx="10" cy="10" r="4.5" fill="none" stroke="#fff3b8" stroke-width="1.3"/></svg><b id="hud-coins">0</b></span>
+          <span class="chip" id="hud-balls-chip" title="精灵球"><svg class="h-ico" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8" fill="#fff" stroke="#22302a" stroke-width="1.6"/><path d="M2 10a8 8 0 0 1 16 0z" fill="#e5484d"/><line x1="2" y1="10" x2="18" y2="10" stroke="#22302a" stroke-width="1.6"/><circle cx="10" cy="10" r="2.7" fill="#fff" stroke="#22302a" stroke-width="1.5"/></svg><b id="hud-balls-total">0</b></span>
+          <span class="chip" title="图鉴发现进度"><svg class="h-ico" viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="2.5" width="14" height="15" rx="2.5" fill="#2e7d5b" stroke="#184b36" stroke-width="1.4"/><line x1="6.5" y1="2.5" x2="6.5" y2="17.5" stroke="#bfe3c9" stroke-width="1.2"/><rect x="9" y="6" width="5.5" height="2" rx="1" fill="#f6f8ec"/><rect x="9" y="10" width="5.5" height="1.6" rx=".8" fill="#bfe3c9"/></svg><b id="hud-dex">0/60</b></span>
+          <span class="chip" title="道馆徽章"><svg class="h-ico" viewBox="0 0 20 20" aria-hidden="true"><polygon points="10,2 17,6.2 15.5,14.5 10,18 4.5,14.5 3,6.2" fill="#f5b82e" stroke="#8f5807" stroke-width="1.4"/><polygon points="10,5.2 13.8,7.8 12.8,12.5 10,14.4 7.2,12.5 6.2,7.8" fill="#fff3b8"/></svg><b id="hud-badges">0/8</b></span>
+          <span class="chip buff hidden" id="hud-repel-chip" title="喷雾剩余步数">🧴<b id="hud-repel">0</b></span>
+          <span class="chip buff hidden" id="hud-amulet-chip" title="招财护符剩余场次">🍀<b id="hud-amulet">0</b></span>
+          <span class="chip buff hidden" id="hud-exp-chip" title="幸运蛋剩余场次">🥚<b id="hud-exp">0</b></span>
+          <span class="hidden" aria-hidden="true"><b id="hud-lead">—</b><b id="hud-tokens">0</b><b id="hud-b0">0</b><b id="hud-b1">0</b><b id="hud-b2">0</b><span id="hud-party-chip"><b id="hud-party">0/6</b></span></span>
         </div>
-        <div class="btns">
-          <button class="btn-sm" id="btn-world">🗺️ 关都</button>
-          <button class="btn-sm" id="btn-dex">图鉴</button>
-
-          <button class="btn-sm" id="btn-home">🏡 家园</button>
-          <button class="btn-sm" id="btn-trainer">🏅 徽章</button>
-          <button class="btn-sm gold" id="btn-shop">商店</button>
-          <button class="btn-sm" id="btn-account">👤 账号</button>
-          <button class="btn-sm" id="btn-mute" title="音效开关">🔊</button>
-          <button class="btn-sm btn-ghost" id="btn-reset">重开</button>
+        <button type="button" class="btn-sm hud-drawer-btn" id="btn-hud-drawer" aria-label="展开菜单" title="菜单">≡</button>
+        <div class="btns" id="hud-nav-wrap">
+          <button class="btn-sm hud-nav-btn" id="btn-world" title="切换地区">🗺️ 关都</button>
+          <button class="btn-sm hud-nav-btn" id="btn-dex" title="图鉴与里程碑">📖 图鉴</button>
+          <button class="btn-sm hud-nav-btn" id="btn-home" title="家园牧场与孵蛋">🏡 家园</button>
+          <button class="btn-sm hud-nav-btn" id="btn-trainer" title="徽章收集">🏅 徽章</button>
+          <button class="btn-sm hud-nav-btn" id="btn-shop" title="冒险商店">🛒 商店</button>
+          <div class="hud-more-wrap">
+            <button type="button" class="btn-sm hud-nav-btn hud-gear-btn" id="btn-hud-more" aria-label="更多设置" title="更多设置">⚙</button>
+            <div class="hud-more-menu hidden" id="hud-more-menu">
+              <button class="btn-sm hud-menu-item" id="btn-account">👤 账号</button>
+              <button class="btn-sm hud-menu-item" id="btn-mute" title="音效开关">🔊</button>
+              <button class="btn-sm hud-menu-item hud-menu-danger" id="btn-reset">重开</button>
+            </div>
+          </div>
         </div>
       </div>
       <canvas id="game-canvas"></canvas>
@@ -92,6 +93,7 @@
 
   <!-- SECTION: battle dom -->
   <section id="screen-battle" class="hidden">
+    <div class="battle-wipe" aria-hidden="true"></div>
     <div class="battle-card">
       <div class="battle-head"><span id="battle-title">⚔️ 遭遇野生小宠！</span><span class="mode-tag" id="battle-mode">野生</span><button class="btn-sm" id="btn-battle-spd" style="min-height:30px;padding:3px 9px;font-size:12px;margin-right:6px;">⚡ 1×</button><button class="x-btn" id="btn-flee-top" aria-label="逃跑">✕</button></div>
       <div class="battle-stage st-plain" id="battle-stage">
@@ -120,14 +122,18 @@
         </div>
         <div id="battle-vfx" aria-hidden="true"></div>
       </div>
-      <div id="battle-log">它警惕地看着你……</div>
-      <p class="battle-tip" id="battle-tip"></p>
-      <div class="move-row" id="move-row"></div>
-      <div class="item-row" id="ball-row"></div>
-      <div class="item-row" id="swap-row"></div>
-      <div class="util-row">
-        <button class="item-btn" id="btn-switch">🔄 换宠（耗1回）</button>
-        <button class="item-btn" id="btn-flee">💨 逃跑</button>
+      <div class="battle-dock">
+        <div class="battle-dock-inner">
+          <div id="battle-log">它警惕地看着你……</div>
+          <p class="battle-tip" id="battle-tip"></p>
+          <div class="move-row" id="move-row"></div>
+          <div class="item-row" id="ball-row"></div>
+          <div class="item-row" id="swap-row"></div>
+          <div class="util-row">
+            <button class="item-btn" id="btn-switch">🔄 换宠（耗1回）</button>
+            <button class="item-btn" id="btn-flee">💨 逃跑</button>
+          </div>
+        </div>
       </div>
     </div>
   </section>
@@ -385,26 +391,26 @@
   <div id="toast"></div>
 </div>
 
-<script src="data/game-data.js?v=1.5.0"></script>
-<script src="js/config-worlds.js?v=1.5.0"></script>
-<script src="js/pets-save.js?v=1.5.0"></script>
-<script src="js/map-geo.js?v=1.5.0"></script>
-<script src="js/map-terrain.js?v=1.5.0"></script>
-<script src="js/map-roads.js?v=1.5.0"></script>
-<script src="js/world-move.js?v=1.5.0"></script>
-<script src="js/battle-moves.js?v=1.5.0"></script>
-<script src="js/battle-skills-status.js?v=1.5.0"></script>
-<script src="js/battle-effects.js?v=1.5.0"></script>
-<script src="js/battle-trainers.js?v=1.5.0"></script>
-<script src="js/battle-core.js?v=1.5.0"></script>
-<script src="js/battle-catch.js?v=1.5.0"></script>
-<script src="js/ui-pet-docks.js?v=1.5.0"></script>
-<script src="js/ui-dex-shop.js?v=1.5.0"></script>
-<script src="js/ui-market-league.js?v=1.5.0"></script>
-<script src="js/ui-home.js?v=1.5.0"></script>
-<script src="js/ui-home-render.js?v=1.5.0"></script>
-<script src="js/render-fog-world.js?v=1.5.0"></script>
-<script src="js/render-canvas.js?v=1.5.0"></script>
-<script src="js/input-boot.js?v=1.5.0"></script>
+<script src="data/game-data.js?v=1.6.0"></script>
+<script src="js/config-worlds.js?v=1.6.0"></script>
+<script src="js/pets-save.js?v=1.6.0"></script>
+<script src="js/map-geo.js?v=1.6.0"></script>
+<script src="js/map-terrain.js?v=1.6.0"></script>
+<script src="js/map-roads.js?v=1.6.0"></script>
+<script src="js/world-move.js?v=1.6.0"></script>
+<script src="js/battle-moves.js?v=1.6.0"></script>
+<script src="js/battle-skills-status.js?v=1.6.0"></script>
+<script src="js/battle-effects.js?v=1.6.0"></script>
+<script src="js/battle-trainers.js?v=1.6.0"></script>
+<script src="js/battle-core.js?v=1.6.0"></script>
+<script src="js/battle-catch.js?v=1.6.0"></script>
+<script src="js/ui-pet-docks.js?v=1.6.0"></script>
+<script src="js/ui-dex-shop.js?v=1.6.0"></script>
+<script src="js/ui-market-league.js?v=1.6.0"></script>
+<script src="js/ui-home.js?v=1.6.0"></script>
+<script src="js/ui-home-render.js?v=1.6.0"></script>
+<script src="js/render-fog-world.js?v=1.6.0"></script>
+<script src="js/render-canvas.js?v=1.6.0"></script>
+<script src="js/input-boot.js?v=1.6.0"></script>
 </body>
 </html>

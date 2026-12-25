@@ -276,6 +276,7 @@ var DEX_PAGE_SIZE=60, DEX_PAGE=0;
 var DEX_EXCLUDE={};
 var DEX_QUERY="";
 var DEX_OWN_FLT="all";
+var DEX_SRC_FLT="all";
 var DEX_SRC_NAME={pk:"宝可梦",kz:"洛克王国"};
 function dexSourceOf(sp){ return sp.pk?"pk":(sp.kz?"kz":"?"); }
 function dexList(){
@@ -283,6 +284,7 @@ function dexList(){
   return SPECIES.filter(function(sp){
     if(DEX_EXCLUDE[sp.type]) return false;
     if(sp.type2 && DEX_EXCLUDE[sp.type2]) return false;
+    if(DEX_SRC_FLT!=="all" && dexSourceOf(sp)!==DEX_SRC_FLT) return false;
     var got=!!(S && S.discovered && S.discovered[sp.id]);
     var gotSh=!!(S && S.shinyDex && S.shinyDex[sp.id]);
     if(DEX_OWN_FLT==="got" && !got) return false;
@@ -432,8 +434,6 @@ function renderDexGridOnly(own){
       var dcSh=document.createElement("span"); dcSh.className="dc-shiny"; dcSh.textContent="✨";
       card.appendChild(dcSh);
     }
-    var src=document.createElement("span"); src.className="dc-src"; src.textContent=DEX_SRC_NAME[dexSourceOf(sp)]||"";
-    card.appendChild(src);
     var cnt=got?ownedCount(sp.id):0;
     if(cnt>0){
       var oc=document.createElement("span"); oc.className="dc-own"; oc.textContent="×"+cnt;
@@ -613,6 +613,16 @@ function openDex(page){
     });
     sRow.appendChild(inp); sRow.appendChild(ownTabs);
     tb.appendChild(sRow);
+
+    var srcRow=document.createElement("div"); srcRow.className="dex-own-tabs";
+    [["all","全来源"],["pk","宝可梦"],["kz","洛克王国"]].forEach(function(it){
+      var sb=document.createElement("button");
+      sb.className="btn-sm"+(DEX_SRC_FLT===it[0]?" on":"");
+      sb.textContent=it[1];
+      sb.addEventListener("click",function(){ DEX_SRC_FLT=it[0]; DEX_PAGE=0; openDex(0); });
+      srcRow.appendChild(sb);
+    });
+    tb.appendChild(srcRow);
 
     var fltRow=document.createElement("div"); fltRow.className="dex-flt-row";
     var _exN=Object.keys(DEX_EXCLUDE).length;

@@ -359,6 +359,11 @@ function setAuthMode(mode){
   if($("auth-pass")) $("auth-pass").autocomplete=(AUTH.mode==="reg"?"new-password":"current-password");
   if($("auth-err")) $("auth-err").textContent="";
 }
+function syncAuthBodyClass(open){
+  if(document && document.body && document.body.classList){
+    document.body.classList.toggle("auth-open", !!open);
+  }
+}
 function openAuthModal(forceMode){
   var logged=!!(AUTH.token && AUTH.username);
   var showForm=AUTH.online && (forceMode==="login"||forceMode==="reg"||!logged);
@@ -373,6 +378,7 @@ function openAuthModal(forceMode){
     setTimeout(function(){ if($("auth-user")) $("auth-user").focus(); }, 30);
   }
   $("panel-auth").classList.remove("hidden");
+  syncAuthBodyClass(true);
 }
 
 /* SECTION: save & migrate */
