@@ -75,6 +75,7 @@ function renderLearnDialog(){
   $("learn-confirm").textContent = (d.mode === "learn") ? "✅ 学会这个技能" : "关闭";
   $("learn-confirm").disabled = (d.mode === "learn") ? (!d.pick || pet.moves.indexOf(d.pick) >= 0) : false;
   $("learn-skip").textContent = (d.mode === "learn") ? "放弃这次机会" : "关闭";
+  $("learn-skip").classList.toggle("hidden", d.mode !== "learn");
 }
 /* 真正学会：替换掉 oldId（技能没满时直接加上） */
 function doLearn(pet, node, newId, oldId){
@@ -332,13 +333,18 @@ function setAvatar(el, sp, cls, isShiny){
   if(!el) return;
   var url = avatarURL(sp);
   if(sp && url){
-    el.textContent = "";
     var img = document.createElement("img");
     img.className = "pet-avatar" + (cls ? (" " + cls) : "") + (isShiny ? " shiny-art" : "");
     if(isShiny) img.style.setProperty("--sh-hue", shinyHueOf(sp.id)+"deg");
-    img.alt = sp.name; img.src = url;
+    img.alt = sp.name;
     img.addEventListener("error", function(){ if(img.parentNode===el) el.textContent = sp.emoji; });
+    img.addEventListener("load", function(){
+      if(el.firstChild && el.firstChild.nodeType===3 && img.parentNode===el) el.removeChild(el.firstChild);
+    });
+    el.textContent = sp.emoji;
     el.appendChild(img);
+    img.src = url;
+    if(img.complete && img.naturalWidth>0 && el.firstChild && el.firstChild.nodeType===3) el.removeChild(el.firstChild);
   } else if(sp){
     el.textContent = sp.emoji;
   }
@@ -377,14 +383,16 @@ function spdOf(p){
   if(B && p===selfPet() && fldGet("me","tw")) m*=2;
   if(B && p===B.foe && fldGet("foe","tw")) m*=2;
   m*=(p.st&&p.st.slow?0.55:1);        /* 遗留字段，正常恒为 1 */
+  if(typeof abSpeedMul==="function") m*=abSpeedMul(p);
   return Math.max(1,Math.round(v*m));
 }
 function faintPet(p){ p.hp=0; clearStatus(p); }
 function _revertTransform(p){
   if(!p || !p.st || !p.st.origSp) return;
-  var _orig=p.st.origSp, _origMoves=p.st.origMoves, _origPP=p.st.origPP;
+  var _orig=p.st.origSp, _origMoves=p.st.origMoves, _origPP=p.st.origPP, _origAb=p.st.origAb;
   p.sp=_orig;
-  delete p.st.origSp; delete p.st.origMoves; delete p.st.origPP;
+  if(_origAb) p.ability=_origAb;
+  delete p.st.origSp; delete p.st.origMoves; delete p.st.origPP; delete p.st.origAb; delete p.st.abOver;
   if(_origMoves && _origMoves.length) p.moves=_origMoves.slice();
   ensureMoves(p);
   p.pp={};
@@ -396,6 +404,7 @@ function _revertTransform(p){
 }
 function clearVolatilesOnSwitch(p){
   if(!p) return;
+  if(typeof abOnSwitchOut==="function") abOnSwitchOut(p);
   var savedStatus=(p.st && p.st.status) ? p.st.status : null;
   _revertTransform(p);
   p.st=stZero();
@@ -409,16 +418,23 @@ function clearStatus(p){
   p.lastMove=null;
 }
 function clearAllStages(){ S.party.concat(S.box).forEach(clearStatus); }
-function addStage(p,k,n){
+function addStage(p,k,n,isEnemySource,lines){
   initSt(p);
+  if(typeof abStageDelta==="function"){
+    var sm=abStageDelta(p,k,n,!!isEnemySource);
+    if(sm.blocked) return "（"+sm.reason+"）";
+    n=sm.delta;
+  }
   var old=p.st[k];
   p.st[k]=clamp(old+n,-6,6);
   var d=p.st[k]-old;
+  if(d<0 && typeof abAfterStageDrop==="function") abAfterStageDrop(p,d,!!isEnemySource,lines);
   return d===0?"（"+stLabel(k)+"已经到极限了）":(stLabel(k)+" "+stageStr(old)+" → "+stageStr(p.st[k]));
 }
-function setStatus(p,k){
+function setStatus(p,k,sourceF){
   initSt(p);
   if(p.st.status) return false;
+  if(typeof abStatusImmune==="function" && abStatusImmune(p,k)) return false;
   var _ts=fighterTypes(p, byId(p.sp));
   if(k==="burn" && _ts.indexOf("fire")>=0) return false;
   if(k==="para" && _ts.indexOf("elec")>=0) return false;
@@ -526,8 +542,9 @@ function fldEntry(side,p,lines,isSelf){
   if(!hz || !p) return;
   var sp=byId(p.sp), name=sp?sp.name:'伙伴';
   var mx=maxHpOf(p), ts=fighterTypes(p,sp);
-  var grounded=(fldGlobal("gravity")>0) || (ts.indexOf("flying")<0 && !vsGet(p,"magnetRise"));
-  if(hz.sr){
+  var grounded=(typeof abIsGrounded==="function")?abIsGrounded(p,sp):((fldGlobal("gravity")>0) || (ts.indexOf("flying")<0 && !vsGet(p,"magnetRise")));
+  var noInd=(typeof abBlocksIndirectDmg==="function")&&abBlocksIndirectDmg(p);
+  if(hz.sr && !noInd){
     var srMul=effBattle("rock",sp,p);
     if(srMul>0){
       var d=Math.max(1,Math.round(mx*0.125*srMul));
@@ -535,7 +552,7 @@ function fldEntry(side,p,lines,isSelf){
       lines.push("🪨 隐形岩扎伤了 "+name+"（-"+d+"）！");
     }
   }
-  if(hz.spikes && grounded){
+  if(hz.spikes && grounded && !noInd){
     var spLv=Math.min(3, hz.spikes|0 || 1);
     var spFrac=spLv===1?0.125:(spLv===2?0.167:0.25);
     var d2=Math.max(1,Math.round(mx*spFrac));
@@ -550,7 +567,7 @@ function fldEntry(side,p,lines,isSelf){
       lines.push("☠️ 毒菱让 "+name+" 中毒了！");
     }
   }
-  if(hz.web && grounded){ addStage(p,"spd",-1); lines.push("🕸 黏黏网缠住了 "+name+"，速度下降！"); }
+  if(hz.web && grounded){ lines.push("🕸 黏黏网缠住了 "+name+"！"+addStage(p,"spd",-1,true,lines)); }
 }
 function vsGet(p,k){ return (p&&p.st)?p.st[k]:undefined; }
 function vsClear(p,k){ if(p&&p.st) delete p.st[k]; }

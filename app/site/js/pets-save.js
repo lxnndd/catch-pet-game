@@ -16,7 +16,9 @@ var ITEMS_DEF=[
   {id:"exp_m",     name:"中经验糖",   ico:"🍮", price:160, target:"pet",  exp:1200, desc:"为 1 只宝可梦增加 1200 点经验"},
   {id:"exp_l",     name:"大经验糖",   ico:"🎂", price:480, target:"pet",  exp:5500, desc:"为 1 只宝可梦增加 5500 点经验"},
   {id:"candy",     name:"神奇糖果",   ico:"🍬", price:220, target:"pet",  desc:"使 1 只宝可梦直接提升 1 级"},
-  {id:"dark_candy",name:"违禁强效糖", ico:"😈", price:900, target:"pet",  shopOnly:true, desc:"黑市禁药，使 1 只宝可梦连升 5 级"}
+  {id:"dark_candy",name:"违禁强效糖", ico:"😈", price:900, target:"pet",  shopOnly:true, desc:"黑市禁药，使 1 只宝可梦连升 5 级"},
+  {id:"ability_capsule", name:"特性胶囊", ico:"💊", price:400,  target:"pet", desc:"在普通特性之间切换"},
+  {id:"ability_patch",   name:"特性膏药", ico:"🧪", price:1200, target:"pet", shopOnly:true, desc:"解锁并切换隐藏特性"}
 ];
 var CANDY_IDS=["exp_s","exp_m","exp_l","candy","dark_candy"];
 function isCandyItem(id){ return CANDY_IDS.indexOf(id)>=0; }
@@ -178,8 +180,16 @@ function byId(id){
   });
 })();
 var DITTO_ID="pk-132";
+var FEMALE_ONLY_SP={"pk-029":1,"pk-030":1,"pk-031":1,"pk-113":1,"pk-115":1,"pk-124":1,"pk-238":1,"pk-241":1,"pk-242":1,"pk-416":1,"pk-440":1,"pk-478":1,"pk-548":1,"pk-549":1,"pk-669":1,"pk-670":1,"pk-671":1,"pk-761":1,"pk-762":1,"pk-763":1,"pk-856":1,"pk-857":1,"pk-858":1,"pk-957":1,"pk-958":1,"pk-959":1};
+var MALE_ONLY_SP={"pk-032":1,"pk-033":1,"pk-034":1,"pk-106":1,"pk-107":1,"pk-128":1,"pk-236":1,"pk-237":1,"pk-313":1,"pk-414":1,"pk-475":1,"pk-538":1,"pk-539":1,"pk-627":1,"pk-628":1};
 function isDitto(spOrId){ var id=(typeof spOrId==="string")?spOrId:(spOrId&&spOrId.id); return id===DITTO_ID; }
-function rollSex(spId){ if(isDitto(spId)) return "N"; return Math.random()<0.5?"M":"F"; }
+function rollSex(spId){
+  var id=(typeof spId==="string")?spId:(spId&&spId.id);
+  if(id===DITTO_ID) return "N";
+  if(id && FEMALE_ONLY_SP[id]) return "F";
+  if(id && MALE_ONLY_SP[id]) return "M";
+  return Math.random()<0.5?"M":"F";
+}
 function sexMeta(sex){
   return sex==="M"?{sym:"♂",txt:"公",cls:"sex-m"}:(sex==="F"?{sym:"♀",txt:"母",cls:"sex-f"}:{sym:"⚪",txt:"无性别",cls:"sex-n"});
 }
@@ -191,7 +201,8 @@ function makeSexPill(sex){
 function newPet(id, owner){
   var sp=byId(id);
   var st=owner||S;
-  var p={uid:st.uidSeq++, sp:id, hp:1, lv:1, exp:0, trait:randTrait(), sex:rollSex(id), moves:null, learned:[], pp:null, ppSp:null};
+  var ab=(typeof rollAbilityForSpecies==="function")?rollAbilityForSpecies(id):{ability:null,abSlot:0};
+  var p={uid:st.uidSeq++, sp:id, hp:1, lv:1, exp:0, trait:randTrait(), ability:ab.ability, abSlot:ab.abSlot, sex:rollSex(id), moves:null, learned:[], pp:null, ppSp:null};
   p.hp=maxHpOf(p);
   ensureMoves(p);          /* v17：新宠必须立刻带上技能与 PP，否则医院/学招等会读到 undefined */
   return p;
@@ -410,6 +421,7 @@ function _cleanPetForSave(p){
   if(!p || !p.st || !p.st.origSp) return p;
   var copy=Object.assign({}, p);
   copy.sp=p.st.origSp;
+  if(p.st.origAb){ copy.ability=p.st.origAb; }
   if(p.st.origMoves && p.st.origMoves.length) copy.moves=p.st.origMoves.slice();
   if(p.st.origPP) copy.pp=Object.assign({}, p.st.origPP);
   copy.hp=clamp(p.hp||0, 0, maxHpOf(copy));
@@ -442,7 +454,16 @@ function flushCloudSave(keepalive){
     if(err && err.status===401) storeAuthToken("","");
   });
 }
+var _moveSaveTmr=null;
+function scheduleMoveSave(){
+  clearTimeout(_moveSaveTmr);
+  _moveSaveTmr=setTimeout(function(){ _moveSaveTmr=null; save(); }, 600);
+}
+function flushMoveSave(){
+  if(_moveSaveTmr){ clearTimeout(_moveSaveTmr); _moveSaveTmr=null; save(); }
+}
 function save(){
+  if(_moveSaveTmr){ clearTimeout(_moveSaveTmr); _moveSaveTmr=null; }
   try{
     var data=serializeSaveObj();
     localStorage.setItem(activeSaveKey(),JSON.stringify(data));
@@ -513,6 +534,7 @@ function normalizeSave(d){
       p.sex=isDitto(p.sp)?"N":((p.sex==="M"||p.sex==="F")?p.sex:rollSex(p.sp));
       if(p.held && !HELD_ITEMS[p.held]) delete p.held;
       if(p.eggMove && !MOVES[p.eggMove]) delete p.eggMove;
+      if(typeof ensureAbility==="function") ensureAbility(p, true);
       var sp=byId(p.sp);
       if(sp){
         p.lv=p.lv||1; p.exp=p.exp||0;

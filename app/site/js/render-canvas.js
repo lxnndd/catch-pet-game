@@ -1,4 +1,141 @@
 "use strict";
+var CHUNK_T=16, _CHUNK_SEED=null, _CHUNK_TILE=0, _CHUNK_VER=-1;
+function _drawChunkGrassFeather(g,wx,wy,gx,gy,col,tufts,hs){
+  var fz=7;
+  var isG=function(tv){ return tv===T.GRASS||tv===T.TALL||tv===T.FLOWER; };
+  var nU=isG(globalTileAt(gx,gy-1)), nD=isG(globalTileAt(gx,gy+1));
+  var nL=isG(globalTileAt(gx-1,gy)), nR=isG(globalTileAt(gx+1,gy));
+  var gr, ti, hv2=hs(gx,gy);
+  if(nU){
+    gr=g.createLinearGradient(0,wy,0,wy+fz); gr.addColorStop(0,col); gr.addColorStop(1,"rgba(124,201,115,0)");
+    g.fillStyle=gr; g.fillRect(wx,wy,TILE,fz);
+    if(tufts){ g.fillStyle=col; for(ti=0;ti<3;ti++){ g.beginPath(); g.ellipse(wx+6+ti*12+((hv2>>ti)&3),wy+1,5,2.4,0,0,Math.PI*2); g.fill(); } }
+  }
+  if(nD){
+    gr=g.createLinearGradient(0,wy+TILE,0,wy+TILE-fz); gr.addColorStop(0,col); gr.addColorStop(1,"rgba(124,201,115,0)");
+    g.fillStyle=gr; g.fillRect(wx,wy+TILE-fz,TILE,fz);
+    if(tufts){ g.fillStyle=col; for(ti=0;ti<3;ti++){ g.beginPath(); g.ellipse(wx+8+ti*12+((hv2>>(ti+1))&3),wy+TILE-1,5,2.4,0,0,Math.PI*2); g.fill(); } }
+  }
+  if(nL){
+    gr=g.createLinearGradient(wx,0,wx+fz,0); gr.addColorStop(0,col); gr.addColorStop(1,"rgba(124,201,115,0)");
+    g.fillStyle=gr; g.fillRect(wx,wy,fz,TILE);
+    if(tufts){ g.fillStyle=col; for(ti=0;ti<3;ti++){ g.beginPath(); g.ellipse(wx+1,wy+6+ti*12+((hv2>>ti)&3),2.4,5,0,0,Math.PI*2); g.fill(); } }
+  }
+  if(nR){
+    gr=g.createLinearGradient(wx+TILE,0,wx+TILE-fz,0); gr.addColorStop(0,col); gr.addColorStop(1,"rgba(124,201,115,0)");
+    g.fillStyle=gr; g.fillRect(wx+TILE-fz,wy,fz,TILE);
+    if(tufts){ g.fillStyle=col; for(ti=0;ti<3;ti++){ g.beginPath(); g.ellipse(wx+TILE-1,wy+8+ti*12+((hv2>>(ti+1))&3),2.4,5,0,0,Math.PI*2); g.fill(); } }
+  }
+}
+function getTerrainChunk(cx, cy, seed, hs){
+  var ver=(typeof TERRAIN_CHUNK_VER==="number")?TERRAIN_CHUNK_VER:0;
+  if(_CHUNK_SEED!==seed || _CHUNK_TILE!==TILE || _CHUNK_VER!==ver){
+    if(typeof clearTerrainChunks==="function") clearTerrainChunks();
+    _CHUNK_SEED=seed; _CHUNK_TILE=TILE;
+    _CHUNK_VER=(typeof TERRAIN_CHUNK_VER==="number")?TERRAIN_CHUNK_VER:0;
+  }
+  var key=cx+","+cy;
+  var hit=TERRAIN_CHUNKS[key];
+  if(hit) return hit;
+  var cv=document.createElement("canvas");
+  cv.width=CHUNK_T*TILE; cv.height=CHUNK_T*TILE;
+  var g=cv.getContext("2d");
+  var patCache={};
+  var fillTex=function(tk,wx,wy,fb,tint){
+    if(!(tk in patCache)){
+      patCache[tk]=(ART[tk]&&ART[tk]._ok)?g.createPattern(ART[tk],"repeat"):null;
+    }
+    g.fillStyle=patCache[tk]||fb;
+    g.fillRect(wx,wy,TILE+0.6,TILE+0.6);
+    if(tint){ g.fillStyle=tint; g.fillRect(wx,wy,TILE+0.6,TILE+0.6); }
+  };
+  var gx0=cx*CHUNK_T, gy0=cy*CHUNK_T;
+  g.save();
+  g.translate(-gx0*TILE, -gy0*TILE);
+  for(var dy=0;dy<CHUNK_T;dy++){
+    var gy=gy0+dy; if(gy<0||gy>=GLOBAL_H) continue;
+    for(var dx=0;dx<CHUNK_T;dx++){
+      var gx=gx0+dx; if(gx<0||gx>=GLOBAL_W) continue;
+      var gs=globalSectorAt(gx,gy); if(!gs) continue;
+      var sec=gs.sec, smap=sec.map, sreg=sec.reg, stowns=sec.towns;
+      var th=WORLD_THEME[gs.wk]||WORLD_THEME.kanto;
+      var gTex=th.grassTex||"tex_grass_temperate", gTint=th.grassTint||"";
+      var lx=gs.lx, ly=gs.ly, idx=gs.idx, v=smap[idx], hv=hs(gx,gy);
+      var px=gx*TILE, py=gy*TILE;
+      var baseSand=(v===T.TREE)&&((globalTileAt(gx,gy-1)===T.SAND)||(globalTileAt(gx,gy+1)===T.SAND)||(globalTileAt(gx-1,gy)===T.SAND)||(globalTileAt(gx+1,gy)===T.SAND));
+      var baseSnow=(v===T.TREE||v===T.ROCK)&&(sreg[idx]==="snow"&&th.snowOk);
+      if(baseSand) fillTex("tex_sand",px,py,th.sand1,"");
+      else if(baseSnow) fillTex("tex_snow",px,py,"#e2eef9","");
+      else fillTex(gTex,px,py,th.grass1,gTint);
+      if(v===T.GRASS && (hv&7)===0){
+        g.fillStyle=th.tall1;
+        g.fillRect(px+(hv%18)+6,py+((hv>>2)%14)+8,2,4);
+        g.fillRect(px+(hv%18)+9,py+((hv>>2)%14)+7,2,5);
+      }else if(v===T.PATH){
+        fillTex("tex_dirt_path",px,py,th.road1,"");
+        _drawChunkGrassFeather(g,px,py,gx,gy,th.grass1,true,hs);
+      }else if(v===T.SAND){
+        fillTex("tex_sand",px,py,th.sand1,"");
+        if((hv&15)===3){ g.fillStyle="rgba(255,248,224,0.85)"; g.fillRect(px+14,py+13,4,3); }
+        _drawChunkGrassFeather(g,px,py,gx,gy,th.grass1,false,hs);
+      }else if(v===T.WATER){
+        g.fillStyle=th.water1; g.fillRect(px,py,TILE+0.6,TILE+0.6);
+      }else if(v===T.DEEP){
+        g.fillStyle=th.deep1; g.fillRect(px,py,TILE+0.6,TILE+0.6);
+      }else if(v===T.WATERFALL){
+        g.fillStyle="#2f95dc"; g.fillRect(px,py,TILE+0.6,TILE+0.6);
+      }else if(v===T.BRIDGE){
+        g.fillStyle=th.water1; g.fillRect(px,py,TILE+0.6,TILE+0.6);
+        var bL=globalTileAt(gx-1,gy), bR=globalTileAt(gx+1,gy), bU=globalTileAt(gx,gy-1), bD=globalTileAt(gx,gy+1);
+        var horiz=(bL===T.BRIDGE||bL===T.PATH||bL===T.STREET)||(bR===T.BRIDGE||bR===T.PATH||bR===T.STREET);
+        var vert=(bU===T.BRIDGE||bU===T.PATH||bU===T.STREET)||(bD===T.BRIDGE||bD===T.PATH||bD===T.STREET);
+        if(horiz && !vert){
+          g.fillStyle="rgba(0,0,0,0.22)"; g.fillRect(px,py+TILE-4,TILE,4);
+          g.fillStyle="#734521"; g.fillRect(px,py+3,TILE,TILE-7);
+          g.fillStyle="#b87b46"; g.fillRect(px,py+5,TILE,TILE-11);
+          g.fillStyle="#8a552a"; for(var bpx=4;bpx<TILE;bpx+=7) g.fillRect(px+bpx,py+5,1.5,TILE-11);
+          g.fillStyle="#d69c64"; g.fillRect(px,py+4,TILE,2); g.fillRect(px,py+TILE-7,TILE,2);
+        }else{
+          g.fillStyle="#734521"; g.fillRect(px+3,py,TILE-6,TILE);
+          g.fillStyle="#b87b46"; g.fillRect(px+5,py,TILE-10,TILE);
+          g.fillStyle="#8a552a"; for(var bpy=4;bpy<TILE;bpy+=7) g.fillRect(px+5,py+bpy,TILE-10,1.5);
+          g.fillStyle="#d69c64"; g.fillRect(px+4,py,2,TILE); g.fillRect(px+TILE-6,py,2,TILE);
+        }
+      }else if(v===T.LAVA){
+        fillTex("tex_lava",px,py,"#bd3b20","");
+      }else if(v===T.STREET || v===T.HOSP || v===T.GYM || v===T.LEAGUE || ((v===T.HOUSE || v===T.SIGN) && (globalTileAt(gx-1,gy)===T.STREET || globalTileAt(gx+1,gy)===T.STREET || globalTileAt(gx,gy-1)===T.STREET || globalTileAt(gx,gy+1)===T.STREET))){
+        fillTex("tex_town_stone",px,py,"#c9c2b4","");
+        _drawChunkGrassFeather(g,px,py,gx,gy,th.grass1,false,hs);
+      }else if(v===T.HOUSE || v===T.BLACKMARKET){
+        if(sreg[idx]==="snow"&&th.snowOk) fillTex("tex_snow",px,py,"#e2eef9","");
+        else if(sreg[idx]==="ocean"||(sreg[idx]==="desert"&&th.desertOk)) fillTex("tex_sand",px,py,th.sand1,"");
+        else fillTex(gTex,px,py,th.grass1,gTint);
+      }else if(v===T.TOWN){
+        var tc="#d9d3c5";
+        for(var ti2=0;ti2<stowns.length;ti2++){
+          var tt=stowns[ti2];
+          if(Math.abs(lx-tt.x)<=11 && Math.abs(ly-tt.y)<=9){ tc=GYM_COLOR[tt.gymType]||tc; break; }
+        }
+        fillTex("tex_town_stone",px,py,"#c9c2b4","");
+        g.save(); g.globalAlpha=0.20; g.fillStyle=tc; g.fillRect(px,py,TILE+0.6,TILE+0.6); g.restore();
+      }else if(v===T.ROCKFLOOR){
+        fillTex("tex_cave_rock",px,py,"#b9b0a2","");
+        _drawChunkGrassFeather(g,px,py,gx,gy,th.grass1,false,hs);
+      }else if(v===T.SNOW){
+        fillTex("tex_snow",px,py,"#eef5fc","");
+        _drawChunkGrassFeather(g,px,py,gx,gy,th.grass1,false,hs);
+      }
+    }
+  }
+  g.restore();
+  TERRAIN_CHUNKS[key]=cv;
+  TERRAIN_CHUNK_KEYS.push(key);
+  if(TERRAIN_CHUNK_KEYS.length>24){
+    var old=TERRAIN_CHUNK_KEYS.shift();
+    delete TERRAIN_CHUNKS[old];
+  }
+  return cv;
+}
 function draw(){
   if(!map.length||!S) return;
   var w=canvas.width/(window.devicePixelRatio||1), h=canvas.height/(window.devicePixelRatio||1);
@@ -18,90 +155,45 @@ function draw(){
   var isSeaT=function(tv){ return tv===T.WATER||tv===T.DEEP; };
   var heroDrawRow=Math.round(visGy);
 
-  /* Pass 1：按世界坐标无缝铺贴地表纹理 + 羽化过渡边 + 动态水面/高草丛 */
-  var _isGrassN=function(tv){ return tv===T.GRASS||tv===T.TALL||tv===T.FLOWER; };
-  var _fillTex=function(key,wx,wy,fb,tint){
-    var pat=typeof getWorldPattern==="function"?getWorldPattern(key):null;
-    ctx.fillStyle=pat||fb;
-    ctx.fillRect(wx,wy,TILE+0.6,TILE+0.6);
-    if(tint){ ctx.fillStyle=tint; ctx.fillRect(wx,wy,TILE+0.6,TILE+0.6); }
-  };
-  var _drawGrassFeather=function(wx,wy,gx,gy,col,tufts){
-    var fz=7;
-    var nU=_isGrassN(globalTileAt(gx,gy-1)), nD=_isGrassN(globalTileAt(gx,gy+1));
-    var nL=_isGrassN(globalTileAt(gx-1,gy)), nR=_isGrassN(globalTileAt(gx+1,gy));
-    var gr, _ti2, _hv2=hs(gx,gy);
-    if(nU){
-      gr=ctx.createLinearGradient(0,wy,0,wy+fz); gr.addColorStop(0,col); gr.addColorStop(1,"rgba(124,201,115,0)");
-      ctx.fillStyle=gr; ctx.fillRect(wx,wy,TILE,fz);
-      if(tufts){ ctx.fillStyle=col; for(_ti2=0;_ti2<3;_ti2++){ ctx.beginPath(); ctx.ellipse(wx+6+_ti2*12+((_hv2>>_ti2)&3),wy+1,5,2.4,0,0,Math.PI*2); ctx.fill(); } }
+  /* Pass 1A：离屏分块地表纹理与羽化边（每帧仅 blit 4~9 块） */
+  var curSeed=(S&&S.mapSeed)?S.mapSeed:202609;
+  var cc0=Math.max(0,Math.floor(t0/CHUNK_T)), cc1=Math.min(Math.floor((GLOBAL_W-1)/CHUNK_T),Math.floor(t1/CHUNK_T));
+  var cr0=Math.max(0,Math.floor(r0/CHUNK_T)), cr1=Math.min(Math.floor((GLOBAL_H-1)/CHUNK_T),Math.floor(r1/CHUNK_T));
+  var chPx=CHUNK_T*TILE;
+  for(var cyC=cr0;cyC<=cr1;cyC++){
+    var dyC=Math.round((cyC*CHUNK_T-camY)*TILE);
+    for(var cxC=cc0;cxC<=cc1;cxC++){
+      var dxC=Math.round((cxC*CHUNK_T-camX)*TILE);
+      ctx.drawImage(getTerrainChunk(cxC,cyC,curSeed,hs), dxC, dyC, chPx, chPx);
     }
-    if(nD){
-      gr=ctx.createLinearGradient(0,wy+TILE,0,wy+TILE-fz); gr.addColorStop(0,col); gr.addColorStop(1,"rgba(124,201,115,0)");
-      ctx.fillStyle=gr; ctx.fillRect(wx,wy+TILE-fz,TILE,fz);
-      if(tufts){ ctx.fillStyle=col; for(_ti2=0;_ti2<3;_ti2++){ ctx.beginPath(); ctx.ellipse(wx+8+_ti2*12+((_hv2>>(_ti2+1))&3),wy+TILE-1,5,2.4,0,0,Math.PI*2); ctx.fill(); } }
-    }
-    if(nL){
-      gr=ctx.createLinearGradient(wx,0,wx+fz,0); gr.addColorStop(0,col); gr.addColorStop(1,"rgba(124,201,115,0)");
-      ctx.fillStyle=gr; ctx.fillRect(wx,wy,fz,TILE);
-      if(tufts){ ctx.fillStyle=col; for(_ti2=0;_ti2<3;_ti2++){ ctx.beginPath(); ctx.ellipse(wx+1,wy+6+_ti2*12+((_hv2>>_ti2)&3),2.4,5,0,0,Math.PI*2); ctx.fill(); } }
-    }
-    if(nR){
-      gr=ctx.createLinearGradient(wx+TILE,0,wx+TILE-fz,0); gr.addColorStop(0,col); gr.addColorStop(1,"rgba(124,201,115,0)");
-      ctx.fillStyle=gr; ctx.fillRect(wx+TILE-fz,wy,fz,TILE);
-      if(tufts){ ctx.fillStyle=col; for(_ti2=0;_ti2<3;_ti2++){ ctx.beginPath(); ctx.ellipse(wx+TILE-1,wy+8+_ti2*12+((_hv2>>(_ti2+1))&3),2.4,5,0,0,Math.PI*2); ctx.fill(); } }
-    }
-  };
-  ctx.save();
-  ctx.translate(-camX*TILE, -camY*TILE);
+  }
+  /* Pass 1B：仅绘制动态地表元素（高草丛、水面波纹、瀑布、花朵、熔岩脉冲） */
   for(var gy=r0;gy<=r1;gy++){ for(var gx=t0;gx<=t1;gx++){
     var gs=globalSectorAt(gx,gy);
     if(!gs) continue;
-    var sec=gs.sec, smap=sec.map, sreg=sec.reg, stowns=sec.towns;
+    var v=gs.sec.map[gs.idx];
+    if(v!==T.TALL && v!==T.WATER && v!==T.DEEP && v!==T.WATERFALL && v!==T.FLOWER && v!==T.LAVA) continue;
     var th=WORLD_THEME[gs.wk]||WORLD_THEME.kanto;
-    var gTex=th.grassTex||"tex_grass_temperate", gTint=th.grassTint||"";
-    var x=gs.lx, y=gs.ly, idx=gs.idx, v=smap[idx], hv=hs(gx,gy);
-    var px=gx*TILE, py=gy*TILE;
-    var baseSand=(v===T.TREE)&&((globalTileAt(gx,gy-1)===T.SAND)||(globalTileAt(gx,gy+1)===T.SAND)||(globalTileAt(gx-1,gy)===T.SAND)||(globalTileAt(gx+1,gy)===T.SAND));
-    var baseSnow=(v===T.TREE||v===T.ROCK)&&(sreg[idx]==="snow"&&th.snowOk);
-    if(baseSand){
-      _fillTex("tex_sand",px,py,th.sand1,"");
-    }else if(baseSnow){
-      _fillTex("tex_snow",px,py,"#e2eef9","");
-    }else{
-      _fillTex(gTex,px,py,th.grass1,gTint);
-    }
-    if(v===T.GRASS && (hv&7)===0){
-      ctx.fillStyle=th.tall1;
-      ctx.fillRect(px+(hv%18)+6,py+((hv>>2)%14)+8,2,4);
-      ctx.fillRect(px+(hv%18)+9,py+((hv>>2)%14)+7,2,5);
-    }
-    else if(v===T.PATH){
-      _fillTex("tex_dirt_path",px,py,th.road1,"");
-      _drawGrassFeather(px,py,gx,gy,th.grass1,true);
-    }
-    else if(v===T.SAND){
-      _fillTex("tex_sand",px,py,th.sand1,"");
-      if((hv&15)===3){ ctx.fillStyle="rgba(255,248,224,0.85)"; ctx.fillRect(px+14,py+13,4,3); }
-      _drawGrassFeather(px,py,gx,gy,th.grass1,false);
-    }
-    else if(v===T.TALL){
+    var hv=hs(gx,gy);
+    var px=(gx-camX)*TILE, py=(gy-camY)*TILE;
+    if(v===T.TALL){
       var tsw=Math.sin(time+gx*0.7+gy*0.4)*1.0;
       var tgKey=["tall_grass_a","tall_grass_b","tall_grass_c"][hv%3];
       var tgImg=(ART[tgKey]&&ART[tgKey]._ok)?ART[tgKey]:ART.tall_grass;
-      var tgSc=0.96+((hv>>2)&7)*0.025;
-      var tgOx=((hv&3)-1.5)*2.0, tgOy=(((hv>>4)&3)-1.5)*1.4;
-      if(!drawArtSprite(tgImg, px+TILE/2+tgOx+tsw, py+TILE*1.04+tgOy, TILE*1.24*tgSc, TILE*1.18*tgSc)){
+      if(tgImg && tgImg._ok){
+        var tgSc=0.96+((hv>>2)&7)*0.025;
+        var tgW=TILE*1.24*tgSc, tgH=TILE*1.18*tgSc;
+        var tgOx=((hv&3)-1.5)*2.0, tgOy=(((hv>>4)&3)-1.5)*1.4;
+        ctx.drawImage(tgImg, px+TILE/2+tgOx+tsw-tgW/2, py+TILE*1.04+tgOy-tgH, tgW, tgH);
+      }else{
         ctx.fillStyle=th.tall2; ctx.fillRect(px+2,py+TILE-6,TILE-4,5);
-        for(var g=0;g<4;g++){
-          var gx2=px+3+g*Math.round((TILE-6)/4);
+        for(var g2=0;g2<4;g2++){
+          var gx2=px+3+g2*Math.round((TILE-6)/4);
           ctx.fillStyle=th.tall2; ctx.beginPath(); ctx.ellipse(gx2+4+tsw,py+TILE*0.56,5,TILE*0.36,0,0,Math.PI*2); ctx.fill();
           ctx.fillStyle=th.tall1; ctx.beginPath(); ctx.ellipse(gx2+4+tsw,py+TILE*0.48,4,TILE*0.30,0,0,Math.PI*2); ctx.fill();
         }
       }
-    }
-    else if(v===T.WATER){
-      ctx.fillStyle=th.water1; ctx.fillRect(px,py,TILE+0.6,TILE+0.6);
+    }else if(v===T.WATER){
       ctx.fillStyle=th.water2; var wx=Math.sin(time+gx*0.9+gy)*3.5;
       ctx.fillRect(px+6+wx,py+9,11,2); ctx.fillRect(px+11-wx,py+TILE-11,9,2);
       ctx.fillStyle="rgba(255,255,255,0.68)";
@@ -111,14 +203,10 @@ function draw(){
       if(!isSeaT(tD) && tD!==T.BRIDGE) ctx.fillRect(px,py+TILE-3,TILE,3);
       if(!isSeaT(tL) && tL!==T.BRIDGE) ctx.fillRect(px,py,3,TILE);
       if(!isSeaT(tR) && tR!==T.BRIDGE) ctx.fillRect(px+TILE-3,py,3,TILE);
-    }
-    else if(v===T.DEEP){
-      ctx.fillStyle=th.deep1; ctx.fillRect(px,py,TILE+0.6,TILE+0.6);
+    }else if(v===T.DEEP){
       ctx.fillStyle=th.deep2; var dg=Math.sin(time*0.7+gx*0.6+gy*0.9)*4;
       ctx.fillRect(px+6+dg,py+10,12,2); ctx.fillRect(px+11-dg,py+TILE-10,10,2);
-    }
-    else if(v===T.WATERFALL){
-      ctx.fillStyle="#2f95dc"; ctx.fillRect(px,py,TILE+0.6,TILE+0.6);
+    }else if(v===T.WATERFALL){
       var wf=(time*26)%TILE;
       ctx.fillStyle="#82dcfb";
       for(var wfi=0;wfi<3;wfi++){
@@ -135,26 +223,7 @@ function draw(){
         ctx.fillStyle="rgba(255,255,255,0.88)"; ctx.fillRect(px,py+TILE-6+spWave*0.4,TILE,6);
         ctx.fillStyle="#c9f2ff"; ctx.fillRect(px+3,py+TILE-9+spWave*0.5,TILE-6,3);
       }
-    }
-    else if(v===T.BRIDGE){
-      ctx.fillStyle=th.water1; ctx.fillRect(px,py,TILE+0.6,TILE+0.6);
-      var bL=globalTileAt(gx-1,gy), bR=globalTileAt(gx+1,gy), bU=globalTileAt(gx,gy-1), bD=globalTileAt(gx,gy+1);
-      var horiz=(bL===T.BRIDGE||bL===T.PATH||bL===T.STREET)||(bR===T.BRIDGE||bR===T.PATH||bR===T.STREET);
-      var vert=(bU===T.BRIDGE||bU===T.PATH||bU===T.STREET)||(bD===T.BRIDGE||bD===T.PATH||bD===T.STREET);
-      if(horiz && !vert){
-        ctx.fillStyle="rgba(0,0,0,0.22)"; ctx.fillRect(px,py+TILE-4,TILE,4);
-        ctx.fillStyle="#734521"; ctx.fillRect(px,py+3,TILE,TILE-7);
-        ctx.fillStyle="#b87b46"; ctx.fillRect(px,py+5,TILE,TILE-11);
-        ctx.fillStyle="#8a552a"; for(var bpx=4;bpx<TILE;bpx+=7) ctx.fillRect(px+bpx,py+5,1.5,TILE-11);
-        ctx.fillStyle="#d69c64"; ctx.fillRect(px,py+4,TILE,2); ctx.fillRect(px,py+TILE-7,TILE,2);
-      }else{
-        ctx.fillStyle="#734521"; ctx.fillRect(px+3,py,TILE-6,TILE);
-        ctx.fillStyle="#b87b46"; ctx.fillRect(px+5,py,TILE-10,TILE);
-        ctx.fillStyle="#8a552a"; for(var bpy=4;bpy<TILE;bpy+=7) ctx.fillRect(px+5,py+bpy,TILE-10,1.5);
-        ctx.fillStyle="#d69c64"; ctx.fillRect(px+4,py,2,TILE); ctx.fillRect(px+TILE-6,py,2,TILE);
-      }
-    }
-    else if(v===T.FLOWER){
+    }else if(v===T.FLOWER){
       var flCols=["#ff7aa8","#ffd95a","#fff5fa","#ff9f59","#8cd9ff"];
       var sway=Math.sin(time*1.8+gx+gy)*1.2;
       for(var fl=0;fl<4;fl++){
@@ -164,40 +233,11 @@ function draw(){
         ctx.fillStyle=flCols[(fl+hv)%flCols.length]; ctx.fillRect(fx2+sway,fy2,6,5);
         ctx.fillStyle="#fff294"; ctx.fillRect(fx2+2+sway,fy2+1,2,2);
       }
-    }
-    else if(v===T.LAVA){
-      _fillTex("tex_lava",px,py,"#bd3b20","");
+    }else if(v===T.LAVA){
       var la=0.08+Math.sin(time*2.2+gx*0.6+gy*0.6)*0.06;
       ctx.fillStyle="rgba(255,190,70,"+la.toFixed(3)+")"; ctx.fillRect(px,py,TILE+0.6,TILE+0.6);
     }
-    else if(v===T.STREET || v===T.HOSP || v===T.GYM || v===T.LEAGUE || ((v===T.HOUSE || v===T.SIGN) && (globalTileAt(gx-1,gy)===T.STREET || globalTileAt(gx+1,gy)===T.STREET || globalTileAt(gx,gy-1)===T.STREET || globalTileAt(gx,gy+1)===T.STREET))){
-      _fillTex("tex_town_stone",px,py,"#c9c2b4","");
-      _drawGrassFeather(px,py,gx,gy,th.grass1,false);
-    }
-    else if(v===T.HOUSE || v===T.BLACKMARKET){
-      if(sreg[idx]==="snow"&&th.snowOk) _fillTex("tex_snow",px,py,"#e2eef9","");
-      else if(sreg[idx]==="ocean"||(sreg[idx]==="desert"&&th.desertOk)) _fillTex("tex_sand",px,py,th.sand1,"");
-      else _fillTex(gTex,px,py,th.grass1,gTint);
-    }
-    else if(v===T.TOWN){
-      var _tc="#d9d3c5";
-      for(var _ti=0;_ti<stowns.length;_ti++){
-        var _tt=stowns[_ti];
-        if(Math.abs(x-_tt.x)<=11 && Math.abs(y-_tt.y)<=9){ _tc=GYM_COLOR[_tt.gymType]||_tc; break; }
-      }
-      _fillTex("tex_town_stone",px,py,"#c9c2b4","");
-      ctx.save(); ctx.globalAlpha=0.20; ctx.fillStyle=_tc; ctx.fillRect(px,py,TILE+0.6,TILE+0.6); ctx.restore();
-    }
-    else if(v===T.ROCKFLOOR){
-      _fillTex("tex_cave_rock",px,py,"#b9b0a2","");
-      _drawGrassFeather(px,py,gx,gy,th.grass1,false);
-    }
-    else if(v===T.SNOW){
-      _fillTex("tex_snow",px,py,"#eef5fc","");
-      _drawGrassFeather(px,py,gx,gy,th.grass1,false);
-    }
   }}
-  ctx.restore();
 
   /* Pass 2：按行 Y 排序的 2.5D 立体建筑、山岩、树木、沙尘粒、NPC 与奔跑主角 */
   var _badges=[];
@@ -299,7 +339,8 @@ function draw(){
         ctx.fillStyle="#734724"; ctx.fillRect(px+TILE/2-2,py+Math.round(TILE*0.55),4,Math.round(TILE*0.32));
         ctx.fillStyle="#cf9655"; ctx.fillRect(px+7,py+Math.round(TILE*0.26),TILE-14,Math.round(TILE*0.32));
         ctx.fillStyle="#f6e3b4"; ctx.fillRect(px+10,py+Math.round(TILE*0.35),TILE-20,2); ctx.fillRect(px+10,py+Math.round(TILE*0.45),TILE-22,2);
-        if(gs.wk===wkNow && S && S.pos && Math.hypot(x-S.pos.x, y-S.pos.y)<=3.5){
+        var _sDist=Math.hypot(x-S.pos.x, y-S.pos.y);
+        if(gs.wk===wkNow && S && S.pos && _sDist>=0.8 && _sDist<=3.5){
           _badges.push({cx:px+TILE/2, y:py+TILE*0.14, txt:"🪵 路牌", bg:"rgba(120,72,32,0.92)", bd:"#fde68a", gx:gx, gy:gy});
         }
       }
@@ -400,14 +441,16 @@ function draw(){
       }
     });
 
-    /* 主角与跟宠（步态与格间位移 1:1 同步，匀速连走零顿挫） */
+    /* 主角与跟宠（步态按连续奔跑时间驱动，高速移动零平移） */
     if(gy===heroDrawRow){
       var ppx=(visGx-camX)*TILE+TILE/2, ppy=(visGy-camY)*TILE+TILE*0.92;
-      var isRunning=(HERO.t0>0 && nowMs<HERO.runUntil);
+      var isMoving=(HERO.t0>0 && nowMs<HERO.runUntil);
       var inStep=(hpv.p<1), spr=isSprinting();
-      var hopAmp=inStep?(spr?0.06:0.032):0;
-      var hop=inStep?(Math.sin(hpv.p*Math.PI)*TILE*hopAmp):0;
-      var idleY=(!isRunning && !inStep)?(Math.sin(nowMs/520)*0.7):0;
+      var runT=Math.max(0, nowMs-(HERO.runStart||HERO.t0));
+      var strideMs=spr?80:125;
+      var phase=Math.floor(runT/strideMs)%4;
+      var hop=(isMoving||inStep)?(Math.abs(Math.sin(runT*Math.PI/strideMs))*TILE*(spr?0.065:0.038)):0;
+      var idleY=(!isMoving && !inStep)?(Math.sin(nowMs/520)*0.7):0;
       var lsp=leadSp(), lPet=selfPet(), lSh=!!(lPet&&lPet.shiny);
       if(lsp){
         var targetOffX=(HERO.dir==="right"?-0.58:HERO.dir==="left"?0.58:0.46);
@@ -418,7 +461,7 @@ function draw(){
         HERO.petY+=(wantPy-HERO.petY)*0.18;
         var fpx=(HERO.petX-camX)*TILE+TILE/2, fpy=(HERO.petY-camY)*TILE+TILE*0.92;
         var fImg=petSpriteImg(lsp);
-        var pBounce=inStep?(Math.sin(hpv.p*Math.PI)*TILE*0.07):(Math.sin(nowMs/480+1.1)*0.9);
+        var pBounce=(isMoving||inStep)?(Math.abs(Math.sin(runT*Math.PI/strideMs+0.9))*TILE*0.07):(Math.sin(nowMs/480+1.1)*0.9);
         ctx.fillStyle="rgba(0,0,0,0.18)";
         ctx.beginPath(); ctx.ellipse(fpx,fpy+1,TILE*0.23,TILE*0.08,0,0,Math.PI*2); ctx.fill();
         if(fImg && fImg._ok){
@@ -449,32 +492,25 @@ function draw(){
       ctx.beginPath(); ctx.ellipse(ppx,ppy-1,TILE*0.29*shS,TILE*0.105*shS,0,0,Math.PI*2); ctx.fill();
 
       var hKey, flip=(HERO.dir==="left"), tilt=0;
-      var midSwing=(inStep && hpv.p>=0.10 && hpv.p<=0.84);
-      var footL=(HERO.step&1)===0;
-      if(!isRunning && !inStep){
+      if(!isMoving && !inStep){
         hKey=(HERO.dir==="up")?"hero_idle_up":(HERO.dir==="down"?"hero_idle_down":"hero_idle_side");
       }else if(HERO.dir==="down"){
-        if(midSwing){
-          hKey=(ART.hero_walk_down&&ART.hero_walk_down._ok)?"hero_walk_down":"hero_idle_down";
-          flip=!footL;
+        if(phase===0 || phase===2){
+          hKey=(ART.hero_walk_down&&ART.hero_walk_down._ok)?"hero_walk_down":((phase===0)?"hero_down_1":"hero_down_2");
+          flip=(phase===2);
         }else{
-          hKey="hero_idle_down";
+          hKey="hero_idle_down"; flip=false;
         }
       }else if(HERO.dir==="up"){
-        if(midSwing){
-          hKey="hero_up_1";
-          flip=!footL;
-        }else{
-          hKey="hero_idle_up";
-        }
+        if(phase===0 || phase===2){ hKey="hero_up_1"; flip=(phase===2); }
+        else{ hKey="hero_idle_up"; flip=false; }
       }else{
-        if(midSwing){
-          hKey=(spr && footL)?"hero_side_1":"hero_side_2";
-        }else{
-          hKey="hero_idle_side";
-        }
-        if(spr) tilt=(HERO.dir==="right"?0.025:-0.025);
+        if(phase===0) hKey="hero_side_1";
+        else if(phase===2) hKey=(ART.hero_side_3&&ART.hero_side_3._ok)?"hero_side_3":"hero_side_1";
+        else hKey="hero_side_2";
+        if(spr) tilt=(HERO.dir==="right"?0.04:-0.04);
       }
+      HERO._lastKey=hKey; HERO._lastFlip=flip?1:0; HERO._lastPhase=phase;
       var hSize=TILE*1.32;
       if(!drawArtSprite(ART[hKey], ppx, ppy-hop+idleY+TILE*0.04, hSize, hSize, flip, tilt)){
         ctx.font=Math.round(TILE*0.64)+"px sans-serif"; ctx.textAlign="center"; ctx.textBaseline="middle";

@@ -397,6 +397,28 @@ function openDexDetail(sp){
     });
     body.appendChild(stList);
 
+    if(typeof speciesAbPool==="function"){
+      var _abPool=speciesAbPool(sp.id);
+      var abBox=document.createElement("div"); abBox.className="pi-ab-box";
+      var abHd=document.createElement("div"); abHd.className="pi-ab-head";
+      var abT=document.createElement("b"); abT.textContent="✨ 特性";
+      abHd.appendChild(abT);
+      _abPool.r.forEach(function(sl){
+        var sp1=document.createElement("span"); sp1.className="pi-ab-pill"; sp1.textContent=abName(sl);
+        sp1.title=abDesc(sl); abHd.appendChild(sp1);
+      });
+      if(_abPool.h){
+        var sph=document.createElement("span"); sph.className="pi-ab-pill ha"; sph.textContent=abName(_abPool.h)+" · 梦特";
+        sph.title=abDesc(_abPool.h); abHd.appendChild(sph);
+      }
+      abBox.appendChild(abHd);
+      var dLines=_abPool.r.map(function(sl){ return abName(sl)+"："+abDesc(sl); });
+      if(_abPool.h) dLines.push("梦特 "+abName(_abPool.h)+"："+abDesc(_abPool.h));
+      var abD=document.createElement("div"); abD.className="pi-ab-desc"; abD.textContent=dLines.join(" / ");
+      abBox.appendChild(abD);
+      body.appendChild(abBox);
+    }
+
     var mh=document.createElement("div"); mh.className="pi-sec-head";
     var mhb=document.createElement("b"); mhb.textContent="📖 技能池";
     mh.appendChild(mhb); body.appendChild(mh);
@@ -628,7 +650,7 @@ function openDex(page){
     var _exN=Object.keys(DEX_EXCLUDE).length;
     var _all=document.createElement("button");
     _all.className="btn-sm"+(_exN?"":" on");
-    _all.textContent="全属性"+(_exN?(" (+"+_exN+"暗)"):(" "+SPECIES.length));
+    _all.textContent=_exN?("全属性（"+_exN+"已排除）"):"全属性（点属性排除）";
     _all.addEventListener("click",function(){ DEX_EXCLUDE={}; DEX_PAGE=0; openDex(0); });
     fltRow.appendChild(_all);
     if(!openDex._typeCnt){

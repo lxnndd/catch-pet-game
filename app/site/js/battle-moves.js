@@ -258,7 +258,7 @@ var MOVE_PRI={"mv235":2,"mv406":1,"mv387":-4,"mv398":1,"mv265":1,"mv352":1,"mv56
   pFx("您先请", {buff:{spd:2}});
   pFx("延后", {debuff:{spd:2}});
   pFx("烦恼种子", {debuff:{spDef:1}, taunt:2});
-  pFx("胃液", {debuff:{atk:1, spa:1}});
+  pFx("胃液", {debuff:{atk:1, spa:1}, gastroAcid:true});
   pFx(["扮演","找伙伴"], {psychUp:true, buff:{spa:1}});
   pFx("回收利用", {restorePP:3, heal:0.2});
   pFx("传递礼物", {debuff:{spd:1, hit:1}});
@@ -545,6 +545,7 @@ function bindMoveInfo(el, mid){
   });
   el.addEventListener("click", function(e){
     if(el._lpFired){ el._lpFired=false; e.preventDefault(); e.stopImmediatePropagation(); }
+    else hideMoveInfo();
   }, true);
   el.addEventListener("contextmenu", function(e){ e.preventDefault(); showMoveInfo(mid, el, false); });
 }

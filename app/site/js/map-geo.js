@@ -79,7 +79,7 @@ var KANTO_AREAS=[
    featured:["pk-128","pk-123","pk-127","pk-115","pk-113","pk-102","pk-111","pk-147","pk-148","pk-048","pk-030","pk-033"],legendaries:["pk-151"]},
   {id:"viridian_forest",name:"常磐森林·2号路",lv:[5,14],desc:"虫系密林与皮卡丘栖息地",shapes:[{rect:[0.16,0.26,0.33,0.51]}],
    featured:["pk-010","pk-011","pk-013","pk-014","pk-025","pk-029","pk-032","pk-056"],legendaries:[]},
-  {id:"pallet_r1",name:"真新郊野·1号路",lv:[2,8],desc:"新手温和草丛小宠出没",shapes:[{rect:[0.14,0.51,0.31,0.75]}],
+  {id:"pallet_r1",name:"真新郊野·1号路",lv:[2,5],desc:"新手温和草丛小宠出没",shapes:[{rect:[0.14,0.51,0.31,0.75]}],
    featured:["pk-016","pk-019","pk-021","pk-043"],legendaries:[]},
   {id:"seafoam_islands",name:"双子岛·寒潮洞窟",lv:[34,48],desc:"海岛寒窟冰水系强敌出没",shoreStamp:true,shapes:[{oval:[0.41,0.90,0.08,0.07]}],
    featured:["pk-086","pk-087","pk-090","pk-091","pk-124","pk-080","pk-130","pk-131","pk-055"],legendaries:["pk-144"]},

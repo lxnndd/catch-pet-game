@@ -3,9 +3,10 @@
 var FOG_CELL=2, FOG_W=Math.ceil(MW/FOG_CELL), FOG_H=Math.ceil(MH/FOG_CELL);
 var FOG_BITS=FOG_W*FOG_H, FOG_BYTES=Math.ceil(FOG_BITS/8), FOG_VISION_R=8;
 var _fogCache={}, _fogDirty={}, _fogViewCv=null, _fogViewCtx=null;
+var _fogViewKey="", _fogViewImg=null, _fogRevSeq=0, _vigGrad=null, _vigW=0, _vigH=0, _mmDrawKey="";
 var _fogMmCv=null, _fogMmCtx=null, _fogMmWk=null, _fogMmDirty=true;
 function resetFogCache(){
-  _fogCache={}; _fogDirty={}; _fogMmWk=null; _fogMmDirty=true;
+  _fogCache={}; _fogDirty={}; _fogMmWk=null; _fogMmDirty=true; _fogViewKey=""; _mmDrawKey=""; _fogRevSeq++;
 }
 function fogB64ToBytes(str){
   var out=new Uint8Array(FOG_BYTES);
@@ -60,6 +61,7 @@ function revealFogAt(wk, cx, cy, r){
   }
   if(changed){
     _fogDirty[wk]=1;
+    _fogRevSeq++;
     if(_fogMmWk===wk) _fogMmDirty=true;
   }
   return changed;
@@ -78,7 +80,7 @@ function revealGlobalFog(gx, gy, r){
       var fx=Math.floor(gs.lx/FOG_CELL), fy=Math.floor(gs.ly/FOG_CELL);
       var bit=fy*FOG_W+fx, by=bit>>3, mask=1<<(bit&7), buf=getFogBuf(gs.wk);
       if(!(buf[by]&mask)){
-        buf[by]|=mask; _fogDirty[gs.wk]=1;
+        buf[by]|=mask; _fogDirty[gs.wk]=1; _fogRevSeq++;
         if(_fogMmWk===gs.wk) _fogMmDirty=true;
       }
     }
@@ -152,25 +154,34 @@ function drawWorldFog(camX, camY, w, h){
   }
   if(_fogViewCv.width!==cw || _fogViewCv.height!==ch){
     _fogViewCv.width=cw; _fogViewCv.height=ch;
+    _fogViewImg=null; _fogViewKey="";
   }
-  var img=_fogViewCtx.createImageData(cw, ch), d=img.data;
-  for(var ry=0;ry<ch;ry++){
-    var gy=(cy0+ry)*FOG_CELL+1;
-    for(var rx=0;rx<cw;rx++){
-      var gx=(cx0+rx)*FOG_CELL+1, rev=isGlobalFogRevealed(gx, gy), o=((ry*cw+rx)<<2);
-      if(rev){ d[o+3]=0; }
-      else{ d[o]=16; d[o+1]=28; d[o+2]=36; d[o+3]=210; }
+  var vKey=cx0+","+cy0+","+cw+","+ch+","+_fogRevSeq;
+  if(_fogViewKey!==vKey || !_fogViewImg){
+    if(!_fogViewImg) _fogViewImg=_fogViewCtx.createImageData(cw, ch);
+    var d=_fogViewImg.data;
+    for(var ry=0;ry<ch;ry++){
+      var gy=(cy0+ry)*FOG_CELL+1;
+      for(var rx=0;rx<cw;rx++){
+        var gx=(cx0+rx)*FOG_CELL+1, rev=isGlobalFogRevealed(gx, gy), o=((ry*cw+rx)<<2);
+        if(rev){ d[o+3]=0; }
+        else{ d[o]=16; d[o+1]=28; d[o+2]=36; d[o+3]=210; }
+      }
     }
+    _fogViewCtx.putImageData(_fogViewImg, 0, 0);
+    _fogViewKey=vKey;
   }
-  _fogViewCtx.putImageData(img, 0, 0);
   ctx.save();
   ctx.imageSmoothingEnabled=true;
   ctx.drawImage(_fogViewCv, 0, 0, cw, ch, (cx0*FOG_CELL-camX)*TILE, (cy0*FOG_CELL-camY)*TILE, cw*FOG_CELL*TILE, ch*FOG_CELL*TILE);
-  var vg=ctx.createRadialGradient(w*0.5,h*0.5,Math.min(w,h)*0.40,w*0.5,h*0.5,Math.hypot(w,h)*0.52);
-  vg.addColorStop(0,"rgba(12,26,22,0)");
-  vg.addColorStop(0.76,"rgba(12,26,22,0)");
-  vg.addColorStop(1,"rgba(12,26,22,0.14)");
-  ctx.fillStyle=vg;
+  if(!_vigGrad || _vigW!==w || _vigH!==h){
+    _vigGrad=ctx.createRadialGradient(w*0.5,h*0.5,Math.min(w,h)*0.40,w*0.5,h*0.5,Math.hypot(w,h)*0.52);
+    _vigGrad.addColorStop(0,"rgba(12,26,22,0)");
+    _vigGrad.addColorStop(0.76,"rgba(12,26,22,0)");
+    _vigGrad.addColorStop(1,"rgba(12,26,22,0.14)");
+    _vigW=w; _vigH=h;
+  }
+  ctx.fillStyle=_vigGrad;
   ctx.fillRect(0,0,w,h);
   ctx.restore();
 }
@@ -402,11 +413,16 @@ function drawMinimap(){
   var cv=$("minimap");
   if(!cv || !map || !map.length || !S || !S.pos) return;
   var g=cv.getContext("2d"), wk=curWorldKey();
-  if(!_mmBase || _mmMapRef!==map) buildMinimapBase();
+  var rebuilt=false;
+  if(!_mmBase || _mmMapRef!==map){ buildMinimapBase(); rebuilt=true; }
   if(!_mmBase) return;
-  g.putImageData(_mmBase,0,0);
-  drawMinimapFog(g,cv.width,cv.height,wk);
-  drawMinimapMarkers(g,cv.width,cv.height,false);
+  var mKey=wk+":"+S.pos.x+":"+S.pos.y+":"+_fogRevSeq+":"+(NAV_TARGET?(NAV_TARGET.wk+","+NAV_TARGET.x+","+NAV_TARGET.y):"")+(rebuilt?":r":"");
+  if(_mmDrawKey!==mKey || rebuilt){
+    g.putImageData(_mmBase,0,0);
+    drawMinimapFog(g,cv.width,cv.height,wk);
+    drawMinimapMarkers(g,cv.width,cv.height,false);
+    _mmDrawKey=mKey;
+  }
   if($("panel-minimap") && !$("panel-minimap").classList.contains("hidden")) drawBigMinimap();
 }
 function drawBigMinimap(){
@@ -444,7 +460,9 @@ function resizeCanvas(){
   canvas.height=Math.max(1,Math.round(rect.height*dpr));
   ctx.setTransform(dpr,0,0,dpr,0,0);
   var wantW=rect.width/15, wantH=rect.height/10.5;
-  TILE=Math.max(38, Math.min(58, Math.round(Math.min(wantW, wantH))));
+  var newTile=Math.max(38, Math.min(58, Math.round(Math.min(wantW, wantH))));
+  if(newTile!==TILE && typeof clearTerrainChunks==="function") clearTerrainChunks();
+  TILE=newTile;
   VIEW_W=rect.width/TILE; VIEW_H=rect.height/TILE;
   draw();
   syncHudOverlayLayout();

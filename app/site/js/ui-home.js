@@ -18,7 +18,8 @@ function evoRootOf(spId){
 }
 function eggHatchMs(sp){
   var r=(sp&&sp.rarity)||0;
-  return r===2?(120*60*1000):(r===1?(60*60*1000):(20*60*1000));
+  var base=r===2?(120*60*1000):(r===1?(60*60*1000):(20*60*1000));
+  return Math.round(base*(typeof abHatchSpeedMul==="function"?abHatchSpeedMul():1));
 }
 function resetHomeTransientState(){
   breedPick=[null,null];
@@ -82,10 +83,13 @@ function startBreedEgg(){
     var pickPool=dmgMvs.length?dmgMvs:chk.dadMoves;
     eggMv=pickPool[ri(0, pickPool.length-1)];
   }
+  var abInf=(typeof abInheritForEgg==="function")?abInheritForEgg(pA, pB, chk.babySpId):{ability:null,abSlot:0};
   var eg={
     id:"eg-"+(S.uidSeq++),
     sp:chk.babySpId,
     trait:tr,
+    ability:abInf.ability,
+    abSlot:abInf.abSlot,
     eggMove:eggMv,
     shiny:(Math.random()<EGG_SHINY_RATE)?1:0,
     bornAt:Date.now(),
@@ -107,6 +111,7 @@ function hatchEgg(eggId){
   S.eggs.splice(idx,1);
   var pet=newPet(sp.id);
   pet.trait=TRAITS[eg.trait]?eg.trait:randTrait();
+  if(eg.ability && typeof abDef==="function" && abDef(eg.ability)){ pet.ability=eg.ability; pet.abSlot=eg.abSlot; }
   if(eg.shiny){ pet.shiny=1; markShinyDex(sp.id); pet.hp=maxHpOf(pet); }
   if(eg.eggMove && MOVES[eg.eggMove]){
     pet.eggMove=eg.eggMove;
@@ -120,7 +125,7 @@ function hatchEgg(eggId){
   if(!toBox && !selfPet()) S.lead=pet.uid;
   if(pet.shiny) shinyJingle(); else jingle();
   save(); updateHUD(); openHome();
-  toast((pet.shiny?"✨ 孵出闪光 ":"🐣 孵出了 ")+sp.name+sexMeta(pet.sex).sym+"（"+trOf(pet.trait).name+"）"+(toBox?" · 已放进家园":" · 已加入队伍"));
+  toast((pet.shiny?"✨ 孵出闪光 ":"🐣 孵出了 ")+sp.name+sexMeta(pet.sex).sym+"（"+trOf(pet.trait).name+(pet.ability?(" · "+abName(pet.ability)+(abIsHidden(pet)?"梦特":"")):"")+"）"+(toBox?" · 已放进家园":" · 已加入队伍"));
 }
 function putPetInHome(pet){
   if(!pet || !S || !S.box) return;
@@ -235,6 +240,9 @@ function findSlot(uid){
 function setHomeTab(t){ homeTab=(t==="breed")?"breed":"idle"; openHome(); }
 function homeAssetUrl(name){
   return "assets/"+name+".webp?v="+encodeURIComponent(GAME_VERSION);
+}
+function homeBgUrl(name){
+  return "../assets/"+name+".webp?v="+encodeURIComponent(GAME_VERSION);
 }
 var RANCH_SLOTS=[
   {x:14,y:58},{x:33,y:54},{x:53,y:59},{x:72,y:55},{x:87,y:60},
@@ -683,7 +691,16 @@ function renderHomeBoxGrid(){
     list.forEach(function(p){
       var isPicked=(breedPick[0]===p.uid || breedPick[1]===p.uid);
       var compat=onlyOne ? checkBreedPair(onlyOne, p).ok : false;
-      var row=petRowEl(p,[],true);
+      var pickBtn=miniBtn(isPicked?"✕ 移出":"🥚 选入", isPicked?"gray":"gold", function(){
+        if(isPicked){
+          if(breedPick[0]===p.uid) breedPick[0]=null;
+          if(breedPick[1]===p.uid) breedPick[1]=null;
+          openHome();
+        }else{
+          placeNurseryPet(p.uid, -1);
+        }
+      });
+      var row=petRowEl(p,[pickBtn],true);
       row.setAttribute("data-box-uid", p.uid);
       if(isPicked) row.classList.add("pick-on");
       else if(onlyOne && compat) row.classList.add("breed-ok");

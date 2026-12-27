@@ -32,10 +32,24 @@ function openPetInfo(p){
   var trp=document.createElement("span"); trp.className="pi-pill";
   trp.textContent=_nt.name+(_nt.up?(" · "+traitDesc(p.trait)):"");
   var rrp=document.createElement("span"); rrp.className="pi-pill"; rrp.textContent=RARITY_NAME[clamp(sp.rarity,0,2)];
-  bg.appendChild(trp); bg.appendChild(rrp);
+  bg.appendChild(trp); if(sp.rarity>0) bg.appendChild(rrp);
   meta.appendChild(tr); meta.appendChild(bg);
   head.appendChild(face); head.appendChild(meta);
   body.appendChild(head);
+
+  if(typeof ensureAbility==="function" && typeof abName==="function"){
+    ensureAbility(p, true);
+    var abBox=document.createElement("div"); abBox.className="pi-ab-box";
+    var abH=document.createElement("div"); abH.className="pi-ab-head";
+    var abLbl=document.createElement("b"); abLbl.textContent="✨ 特性";
+    var abIsHa=abIsHidden(p);
+    var abP=document.createElement("span"); abP.className="pi-ab-pill"+(abIsHa?" ha":"");
+    abP.textContent=abName(p.ability)+(abIsHa?" · 梦特":"");
+    abH.appendChild(abLbl); abH.appendChild(abP);
+    var abD=document.createElement("div"); abD.className="pi-ab-desc"; abD.textContent=abDesc(p.ability);
+    abBox.appendChild(abH); abBox.appendChild(abD);
+    body.appendChild(abBox);
+  }
 
   var mxHp=maxHpOf(p), hpR=clamp(p.hp/Math.max(1,mxHp),0,1);
   var needExp=expNeed(p.lv,sp), curExp=p.exp||0, expR=(p.lv>=100)?1:clamp(curExp/Math.max(1,needExp),0,1);
@@ -155,7 +169,14 @@ function openPetInfo(p){
     body.appendChild(hdGrid);
   }
   if(S.box.indexOf(p)>=0 && !B){
-    var rlRow=document.createElement("div"); rlRow.style.marginBottom="10px";
+    var rlRow=document.createElement("div"); rlRow.className="pi-candy-bar";
+    if(S.party.length<PARTY_MAX){
+      rlRow.appendChild(miniBtn("🎒 放回队伍","",function(){
+        moveHomeToParty(p);
+        if(S.party.indexOf(p)>=0) $("panel-petinfo").classList.add("hidden");
+      }));
+    }
+    rlRow.appendChild(miniBtn("💊 快捷回血 🪙"+QUICK_HEAL_PRICE,"",function(){ quickHeal(p); }));
     rlRow.appendChild(miniBtn("🌿 放生","gray",function(){ $("panel-petinfo").classList.add("hidden"); releaseHomePet(p); }));
     body.appendChild(rlRow);
   }
@@ -450,6 +471,7 @@ function switchTo(uid){
       log("花掉一回合换人——上吧，"+byId(p.sp).name+"！");
     }
     var _hz=[]; fldEntry("me", p, _hz, true);
+    if(typeof abOnEntry==="function") abOnEntry("me", p, B.foe, _hz);
     if(_hz.length) log(_hz.join("\n"));
     renderMoveRow(); renderSwapRow(); refreshHP();
     if(p.hp<=0){ B._freeSwap=null; onSelfFaint(); return; }
@@ -636,6 +658,9 @@ function applyItemToPet(itemId, pet){
     }
     return true;
   }
+  if(itemId==="ability_capsule" || itemId==="ability_patch"){
+    return (typeof applyAbilityItem==="function") ? applyAbilityItem(itemId, pet) : false;
+  }
   return false;
 }
 function openPetCandyPicker(p){
@@ -702,8 +727,10 @@ function openItemTarget(itemId, onDone){
     body.appendChild(emp);
   }
   all.forEach(function(p){
-    var btnTxt=p.lv>=100?"已满级":("使用（Lv."+p.lv+"）");
-    var btn=miniBtn(btnTxt,"gold",function(){
+    var isAbItem=(itemId==="ability_capsule" || itemId==="ability_patch");
+    var abChk=isAbItem && typeof abItemCheck==="function" ? abItemCheck(itemId, p) : null;
+    var btnTxt=abChk ? (abChk.ok ? abChk.label : abChk.msg) : (p.lv>=100?"已满级":("使用（Lv."+p.lv+"）"));
+    var btn=miniBtn(btnTxt, (abChk && !abChk.ok)?"gray":"gold", function(){
       if(applyItemToPet(itemId, p)){
         if(typeof onDone==="function") onDone();
         if((S.items[itemId]||0)>0) openItemTarget(itemId, onDone);
@@ -711,6 +738,7 @@ function openItemTarget(itemId, onDone){
       }
     });
     if(isCandyItem(itemId) && p.lv>=100) btn.disabled=true;
+    if(abChk && !abChk.ok) btn.disabled=true;
     body.appendChild(petRowEl(p, [btn], true));
   });
   $("panel-item-use").classList.remove("hidden");

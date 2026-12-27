@@ -155,6 +155,12 @@ function openBattle(mode, enemy){
     : (B.mode==="trainer"
       ? (enemy.fighter.owner+" 派出 "+enemy.sp.name+"，接受挑战吧！")
       : ("切磋开始！"+leadSp().name+" 对上 "+enemy.sp.name+"。")));
+  if(typeof abOnEntry==="function"){
+    var _eLines=[];
+    var _ord=(spdOf(pet)>=spdOf(B.foe))?[["me",pet,B.foe],["foe",B.foe,pet]]:[["foe",B.foe,pet],["me",pet,B.foe]];
+    _ord.forEach(function(it){ abOnEntry(it[0],it[1],it[2],_eLines); });
+    if(_eLines.length) log(_eLines.join("\n"));
+  }
   if(eSh) shinyJingle();
   renderMoveRow(); renderItemRow(); renderSwapRow(); refreshHP();
   var sb=$("screen-battle");
@@ -168,7 +174,8 @@ function openBattle(mode, enemy){
 }
 function initFighter(sp, lv, trait, owner, shiny){
   var spObj=resolveSp(sp);                /* 兼容传入 id 或 SPECIES 条目 */
-  var p={sp:spObj.id, lv:lv||1, exp:0, trait:trait||randTrait(), shiny:shiny?1:0, hp:1, uid:-1, st:stZero(), owner:owner||"", pp:null, ppSp:null, moves:null, learned:[]};
+  var ab=(typeof rollAbilityForSpecies==="function")?rollAbilityForSpecies(spObj.id,{haRate:shiny?0.25:0.10}):{ability:null,abSlot:0};
+  var p={sp:spObj.id, lv:lv||1, exp:0, trait:trait||randTrait(), ability:ab.ability, abSlot:ab.abSlot, shiny:shiny?1:0, hp:1, uid:-1, st:stZero(), owner:owner||"", pp:null, ppSp:null, moves:null, learned:[]};
   p.hp=Math.min(maxHpOf(p), Math.round(maxHpOf(p)*(0.9+Math.random()*0.2)));   /* 个体浮动不得超上限 */
   ensureMoves(p);                        /* v17：从初始池取 4 个技能并建 PP */
   return p;

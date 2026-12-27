@@ -1,5 +1,5 @@
 "use strict";
-var GAME_VERSION="1.6.0";
+var GAME_VERSION="1.7.0";
 /* SECTION: constants */
 var MW=350, MH=250, T={PATH:0,GRASS:1,TALL:2,TREE:3,WATER:4,HOSP:5,LAVA:6,ROCK:7,DEEP:8,FLOWER:9,SNOW:10,GYM:11,LEAGUE:12,ROCKFLOOR:13,TOWN:14,STREET:15,SAND:16,BRIDGE:17,HOUSE:18,FENCE:19,SIGN:20,WATERFALL:21,BLACKMARKET:22};
 /* v18：地图放大到 216×156（面积 9 倍），中心广场出生，医院在广场旁 */
@@ -428,7 +428,7 @@ function wildTargetRange(areaOrReg,topLv){
   var lo=clamp(lr[0],1,100), hi=clamp(lr[1],lo,100);
   var top=Math.max(1,topLv||1);
   if(top<25){
-    var rLo=Math.max(1,top-3), rHi=Math.min(100,top+3);
+    var rLo=Math.max(1,top-3), rHi=Math.min(100,top+(top<=6?1:3));
     var iLo=Math.max(lo,rLo), iHi=Math.min(hi,rHi);
     if(iLo<=iHi) return [iLo,iHi];
   }
@@ -475,10 +475,11 @@ function eff(a,dSp){
 function fighterTypes(f, sp){
   return (f&&f.st&&f.st.typeOver&&f.st.typeOver.length)?f.st.typeOver:typesOf(sp);
 }
-function effBattle(a, dSp, defF){
+function effBattle(a, dSp, defF, atkF){
   var mType=(typeof fldGlobal==="function"&&fldGlobal("ionDeluge")>0&&a==="nor")?"elec":a;
   var ds=fighterTypes(defF, dSp);
   if(mType==="ground"&&vsGet(defF,"magnetRise")>0&&!(typeof fldGlobal==="function"&&fldGlobal("gravity")>0)) return 0;
+  if(mType==="ground"&&typeof abBlocksGround==="function"&&abBlocksGround(defF,atkF)) return 0;
   var grav=(typeof fldGlobal==="function"&&fldGlobal("gravity")>0);
   var m=1;
   for(var i=0;i<ds.length;i++){

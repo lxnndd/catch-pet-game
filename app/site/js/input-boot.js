@@ -3,6 +3,7 @@
 var keyHeld=null, keyHeldCode=null, keyDirHeld=null, ptrDir=null;
 function stopMoveRepeat(){
   keyHeld=null; keyHeldCode=null; keyDirHeld=null; ptrDir=null; moveHoldStart=0;
+  if(typeof flushMoveSave==="function") flushMoveSave();
 }
 function canvasCardinalDir(e){
   if(!canvas) return null;
@@ -298,8 +299,8 @@ function bindAuthControls(){
     });
   });
   if(AUTH.online){
-    window.addEventListener("pagehide",function(){ if(AUTH.dirty) flushCloudSave(true); });
-    document.addEventListener("visibilitychange",function(){ if(document.visibilityState==="hidden" && AUTH.dirty) flushCloudSave(true); });
+    window.addEventListener("pagehide",function(){ if(typeof flushMoveSave==="function") flushMoveSave(); if(AUTH.dirty) flushCloudSave(true); });
+    document.addEventListener("visibilitychange",function(){ if(document.visibilityState==="hidden"){ if(typeof flushMoveSave==="function") flushMoveSave(); if(AUTH.dirty) flushCloudSave(true); } });
   }
 }
 function initAuthOnBoot(){
@@ -385,11 +386,6 @@ function boot(){
   });
 
 
-/* v30c：治疗按钮改到医院面板右上角；点完顺手刷新面板上的金币与按钮状态 */
-if($("hosp-heal-all")) $("hosp-heal-all").addEventListener("click",function(){
-  quickHealAll();
-  if($("panel-hosp") && !$("panel-hosp").classList.contains("hidden")) openHospital();
-});
   setInterval(function(){ if(S && $("btn-home") && !$("screen-world").classList.contains("hidden")){ var _egN=readyEggCount(), _hpE=totalHomePendingExp(); $("btn-home").textContent=_egN>0?"🏡 家园 🥚":(_hpE>=50?"🏡 家园 ✨":"🏡 家园"); } }, 30000);
   /* v29：道馆弹窗的按钮 —— 有待挑战的道馆就直接开打 */
 if($("gym-ok")) $("gym-ok").addEventListener("click",function(){
@@ -432,11 +428,11 @@ if($("gym-ok")) $("gym-ok").addEventListener("click",function(){
     if($("hud") && $("hud").classList.contains("drawer-open") && !e.target.closest("#hud")) $("hud").classList.remove("drawer-open");
   });
   if($("btn-mute")){
-    $("btn-mute").textContent=SFX_MUTED?"🔇":"🔊";
+    $("btn-mute").textContent=SFX_MUTED?"🔇 音效：关":"🔊 音效：开";
     $("btn-mute").addEventListener("click",function(){
       SFX_MUTED=!SFX_MUTED;
       try{ localStorage.setItem("catch_pet_mute", SFX_MUTED?"1":"0"); }catch(e){}
-      $("btn-mute").textContent=SFX_MUTED?"🔇":"🔊";
+      $("btn-mute").textContent=SFX_MUTED?"🔇 音效：关":"🔊 音效：开";
       toast(SFX_MUTED?"🔇 已静音":"🔊 已开启音效");
     });
   }

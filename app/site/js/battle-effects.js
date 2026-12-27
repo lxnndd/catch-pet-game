@@ -279,6 +279,7 @@ function applySpecialVolatile(fx,atkF,defF,atkSp,defSp,lines){
   }
   if(fx.meanLook){ vsSet(defF,"trapped",true); lines.push("👁️ "+dN+" 被震慑盯住无法逃离！"+addStage(defF,"eva",-1)+"；"+addStage(defF,"spd",-1)); }
   if(fx.soak){ vsSet(defF,"typeOver",["water"]); lines.push("💦 "+dN+" 被泼成了纯水属性！"); }
+  if(fx.gastroAcid){ vsSet(defF,"gastroAcid",1); lines.push("🧪 "+dN+" 的特性被胃液抑制失效了！"); }
   if(fx.typeShift){
     var poolT=["fire","water","grass","elec","ice","psychic","steel","dark","fairy"];
     var nt=poolT[ri(0,poolT.length-1)];
@@ -293,9 +294,18 @@ function applySpecialVolatile(fx,atkF,defF,atkSp,defSp,lines){
 function applyVolatile(fx,atkF,defF,atkSp,defSp,lines){
   if(!fx) return;
   var aN=atkSp?atkSp.name:"我方", dN=defSp?defSp.name:"对手";
-  if(fx.flinch && Math.random()<fx.flinch){ vsSet(defF,"flinch",true); lines.push("😖 "+dN+" 畏缩了，下回合无法行动！"); }
-  if(fx.confuse && Math.random()<fx.confuse){ vsSet(defF,"confusion",ri(2,5)); lines.push("💫 "+dN+" 陷入了混乱！"); }
-  if(fx.taunt){ vsSet(defF,"taunt",fx.taunt); lines.push("😤 "+dN+" 被挑衅了（"+fx.taunt+" 回合内只能使用攻击招式）！"); }
+  if(fx.flinch && Math.random()<fx.flinch){
+    if(typeof abFlinchImmune==="function" && abFlinchImmune(defF)) lines.push("🛡 "+dN+" 保持专注，没有畏缩！");
+    else{ vsSet(defF,"flinch",true); lines.push("😖 "+dN+" 畏缩了，下回合无法行动！"); }
+  }
+  if(fx.confuse && Math.random()<fx.confuse){
+    if(typeof activeAb==="function" && activeAb(defF)==="own-tempo") lines.push("🛡 "+dN+" 我行我素，不会混乱！");
+    else{ vsSet(defF,"confusion",ri(2,5)); lines.push("💫 "+dN+" 陷入了混乱！"); }
+  }
+  if(fx.taunt){
+    if(typeof abTauntImmune==="function" && abTauntImmune(defF)) lines.push("🛡 "+dN+" 不为挑衅所动！");
+    else{ vsSet(defF,"taunt",fx.taunt); lines.push("😤 "+dN+" 被挑衅了（"+fx.taunt+" 回合内只能使用攻击招式）！"); }
+  }
   if(fx.disable){
     if(defF && defF.lastMove){ vsSet(defF,"disable",{mid:defF.lastMove,t:fx.disable}); lines.push("⏳ "+dN+" 的「"+defF.lastMove+"」被定身法封住了！"); }
     else lines.push("⏳ 对手还没出过招，定身法失败了……");
@@ -390,10 +400,12 @@ function applyVolatile(fx,atkF,defF,atkSp,defSp,lines){
       var _oldMax=maxHpOf(_me), _oldHp=_isSelfT?selfHp():B.ehp;
       if(!vsGet(_me,"origSp")){
         vsSet(_me,"origSp",_me.sp); vsSet(_me,"origMoves",(_me.moves||[]).slice());
+        vsSet(_me,"origAb",_me.ability||null);
         var _opp={}; Object.keys(_me.pp||{}).forEach(function(k){ _opp[k]=_me.pp[k]; });
         vsSet(_me,"origPP",_opp);
       }
       _me.sp=_tgSp.id;
+      if(_foeF && _foeF.ability) vsSet(_me,"abOver",_foeF.ability);
       var _srcMoves=(_foeF && _foeF.moves && _foeF.moves.length) ? _foeF.moves : (_tgSp.moves||[]);
       if(_srcMoves.length){ _me.moves=_srcMoves.slice(0,SKILL_SLOTS); } else { _me.moves=[]; }
       ensureMoves(_me);
@@ -442,20 +454,29 @@ function applyVolatile(fx,atkF,defF,atkSp,defSp,lines){
 function tickBoard(p,label,lines,isSelf){
   initSt(p);
   var stt=p.st.status, ok=true;
+  var noInd=(typeof abBlocksIndirectDmg==="function")&&abBlocksIndirectDmg(p);
   var _isDown=function(){ return isSelf ? (selfHp()<=0) : (B && B.ehp<=0); };
   var _clearLocks=function(){ vsClear(p,"charging"); vsClear(p,"chargingMid"); vsClear(p,"air"); vsClear(p,"subInvuln"); vsClear(p,"biding"); vsClear(p,"bideMid"); };
+  if(typeof abCheckTruant==="function" && !abCheckTruant(p,lines)) ok=false;
   if(vsGet(p,"flinch")){ vsClear(p,"flinch"); lines.push("😖 "+label+" 畏缩了，吓得无法行动！"); ok=false; }
   if(stt){
     if(stt.k==="poison"){
-      var d1=Math.max(2,Math.round(maxHpOf(p)*0.06));
-      if(isSelf) setSelfHp(selfHp()-d1); else B.ehp=Math.max(0,B.ehp-d1);
-      lines.push("🟣 "+label+" 受到中毒侵蚀，损失 "+d1+" 点 HP！");
-      if(_isDown()) return false;
+      if(typeof abPoisonHeal==="function" && abPoisonHeal(p) && !healBlocked(p)){
+        var ph=healFighter(p,Math.max(1,Math.floor(maxHpOf(p)/8)),isSelf);
+        abLog(lines,p,"poison-heal","中毒反而回复了 "+ph+" HP！");
+      }else if(!noInd){
+        var d1=Math.max(2,Math.round(maxHpOf(p)*0.06));
+        if(isSelf) setSelfHp(selfHp()-d1); else B.ehp=Math.max(0,B.ehp-d1);
+        lines.push("🟣 "+label+" 受到中毒侵蚀，损失 "+d1+" 点 HP！");
+        if(_isDown()) return false;
+      }
     }else if(stt.k==="burn"){
-      var d2=Math.max(2,Math.round(maxHpOf(p)*0.07));
-      if(isSelf) setSelfHp(selfHp()-d2); else B.ehp=Math.max(0,B.ehp-d2);
-      lines.push("🔥 "+label+" 被灼烧折磨，损失 "+d2+" 点 HP！");
-      if(_isDown()) return false;
+      if(!noInd){
+        var d2=Math.max(2,Math.round(maxHpOf(p)*0.07));
+        if(isSelf) setSelfHp(selfHp()-d2); else B.ehp=Math.max(0,B.ehp-d2);
+        lines.push("🔥 "+label+" 被灼烧折磨，损失 "+d2+" 点 HP！");
+        if(_isDown()) return false;
+      }
     }else if(stt.k==="sleep"){
       var isST=(_activeMove && ((fxOf(_activeMove)&&fxOf(_activeMove).sleepTalk) || _activeMove.name==="打鼾"));
       stt.t--;
@@ -485,7 +506,7 @@ function tickBoard(p,label,lines,isSelf){
       if(_isDown()) return false;
     }
   }
-  if(vsGet(p,"seed")){
+  if(vsGet(p,"seed") && !noInd){
     var sd=Math.max(1,Math.round(maxHpOf(p)*0.125));
     hurtFighter(p,sd,isSelf);
     var _drainer=isSelf?(B?B.foe:null):selfPet();
@@ -501,9 +522,9 @@ function tickBoard(p,label,lines,isSelf){
   if(vsGet(p,"trapT")>0){
     var tt=vsGet(p,"trapT")-1; vsSet(p,"trapT",tt);
     var td=Math.max(1,Math.round(maxHpOf(p)*0.125));
-    hurtFighter(p,td,isSelf);
-    if(tt<=0){ vsClear(p,"trapT"); lines.push("🌀 "+label+" 受到 "+td+" 点束缚伤害，并挣脱了束缚！"); }
-    else lines.push("🌀 "+label+" 受到束缚伤害 "+td+" 点！");
+    if(!noInd) hurtFighter(p,td,isSelf);
+    if(tt<=0){ vsClear(p,"trapT"); lines.push("🌀 "+label+" 挣脱了束缚！"); }
+    else if(!noInd) lines.push("🌀 "+label+" 受到束缚伤害 "+td+" 点！");
     if(_isDown()) return false;
   }
   if(vsGet(p,"ingrain") && !healBlocked(p)){
@@ -511,7 +532,7 @@ function tickBoard(p,label,lines,isSelf){
     healFighter(p,ig,isSelf);
     lines.push("🌿 扎根让 "+label+" 回复了 "+ig+" 点 HP！");
   }
-  if(vsGet(p,"nightmare") && p.st.status && p.st.status.k==="sleep"){
+  if(vsGet(p,"nightmare") && !noInd && p.st.status && p.st.status.k==="sleep"){
     var nm=Math.max(1,Math.round(maxHpOf(p)*0.25));
     hurtFighter(p,nm,isSelf);
     lines.push("😱 恶梦折磨着 "+label+"，损失 "+nm+" 点 HP！");
@@ -536,7 +557,7 @@ function tickBoard(p,label,lines,isSelf){
     healFighter(p,ar,isSelf);
     lines.push("💧 水流环让 "+label+" 回复了 "+ar+" 点 HP！");
   }
-  if(vsGet(p,"cursed")){
+  if(vsGet(p,"cursed") && !noInd){
     var cd2=Math.max(1,Math.round(maxHpOf(p)*0.25));
     hurtFighter(p,cd2,isSelf);
     lines.push("👻 "+label+" 受到幽灵诅咒折磨，损失 "+cd2+" 点 HP！");
@@ -564,13 +585,13 @@ function tickBoard(p,label,lines,isSelf){
 }
 function endBoardTurn(p,lines){
   initSt(p);
-  var w=fldWeather(), t=fldTerrain();
+  var w=(typeof abWeatherActive==="function")?abWeatherActive():fldWeather(), t=fldTerrain();
   if(w==="sand"||w==="hail"){
     [{f:selfPet(),sp:leadSp(),s:true,lbl:"你的"},{f:B?B.foe:null,sp:B?B.esp:null,s:false,lbl:"对手的"}].forEach(function(u){
       if(!u.f||!u.sp) return;
       var cur=u.s?selfHp():(B?B.ehp:0); if(cur<=0) return;
       var ts=fighterTypes(u.f,u.sp);
-      var imm=(w==="sand")?(ts.indexOf("rock")>=0||ts.indexOf("ground")>=0||ts.indexOf("steel")>=0):(ts.indexOf("ice")>=0);
+      var imm=(typeof abBlocksWeatherDmg==="function"&&abBlocksWeatherDmg(u.f))||((w==="sand")?(ts.indexOf("rock")>=0||ts.indexOf("ground")>=0||ts.indexOf("steel")>=0):(ts.indexOf("ice")>=0));
       if(!imm){
         var chp=Math.max(1,Math.round(maxHpOf(u.f)*0.06));
         hurtFighter(u.f,chp,u.s);
@@ -595,6 +616,11 @@ function endBoardTurn(p,lines){
     healFighter(u.f,lhp,u.s);
     if(lines) lines.push("🍎 "+u.lbl+" "+u.sp.name+" 的剩饭回复了 "+lhp+" 点 HP！");
   });
+  if(typeof abOnTurnEnd==="function"){
+    var meE=selfPet(), foeE=B?B.foe:null;
+    if(meE) abOnTurnEnd(meE,foeE,true,lines);
+    if(foeE) abOnTurnEnd(foeE,meE,false,lines);
+  }
   fldTick();
 }
 function statusChips(p){
@@ -691,5 +717,6 @@ function rollEnemy(){
   var _rng2=wildLvRange(sp,area,_top)||_tgt;
   var _lv2=clamp(ri(_rng2[0],_rng2[1]),1,100);
   var _hp2=Math.max(1, Math.round(maxHpAt(sp,_lv2,!!isSh)*(0.9+Math.random()*0.2)));
-  return {sp:sp,hp:_hp2,lv:_lv2,trait:randTrait(),sex:rollSex(sp.id),areaName:area.name,shiny:isSh,isNew:isNew};
+  var _encOut={sp:sp,hp:_hp2,lv:_lv2,trait:randTrait(),sex:rollSex(sp.id),areaName:area.name,shiny:isSh,isNew:isNew};
+  return (typeof abRollWildMod==="function")?abRollWildMod(_encOut):_encOut;
 }

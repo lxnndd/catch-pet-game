@@ -80,6 +80,7 @@ function renderMoveRow(){
     lab.textContent=mv.name;
     var sm=document.createElement("small");
     var effT=(fldGlobal("ionDeluge")>0 && mv.type==="nor")?"elec":mv.type;
+    if(typeof abMoveTypeMod==="function") effT=abMoveTypeMod(pet,mv,effT).type;
     var edge=effBattle(effT,B.esp,B.foe);
     var edgeTxt = (mv.cat==="变化") ? " · 🔮变化技" : (edge>1.2?" · ✅克它":(edge===0?" · ⛔无效":(edge<1?" · ⛔抵抗":"")));
     sm.textContent=B.sPP[mid]<=0?"PP 用尽":((mv.power?("威力 "+mv.power):"变化技")+(mv.cat?(" · "+mv.cat):"")+" · PP "+B.sPP[mid]+"/"+ppMaxOf(mid)+edgeTxt);
@@ -248,10 +249,12 @@ function applyMove(mv, atkSp, defSp, atkIsSelf, defMax){
   if(!_selfOrField){
     var _guaranteedHit=!!((_fxAcc&&_fxAcc.alwaysHit) || mv.alwaysHit || vsGet(defF,"tk")>0 || vsGet(atkF,"lockOn")>0);
     if(vsGet(atkF,"lockOn")>0) vsClear(atkF,"lockOn");
+    var _abAcc=(typeof abAccMod==="function")?abAccMod(atkF,defF,mv,(_fxAcc&&_fxAcc.ohko)?100:((mv.acc===undefined||mv.acc===null)?100:mv.acc),atkF&&atkF.st?atkF.st.hit:0,defF&&defF.st?defF.st.eva:0):null;
+    if(_abAcc && _abAcc.guaranteed) _guaranteedHit=true;
     if(!_guaranteedHit){
-      var _accBase=(_fxAcc && _fxAcc.ohko) ? 100 : ((mv.acc===undefined||mv.acc===null)?100:mv.acc);
+      var _accBase=_abAcc?_abAcc.accBase:((_fxAcc && _fxAcc.ohko) ? 100 : ((mv.acc===undefined||mv.acc===null)?100:mv.acc));
       if(_grav && _accBase<100) _accBase=Math.min(100,Math.round(_accBase*1.5));
-      var _accRate=clamp((_accBase/100)*stageMul(atkF&&atkF.st?atkF.st.hit:0)/stageMul(defF&&defF.st?defF.st.eva:0), 0.15, 1);
+      var _accRate=clamp((_accBase/100)*stageMul(_abAcc?_abAcc.hitStg:(atkF&&atkF.st?atkF.st.hit:0))/stageMul(_abAcc?_abAcc.evaStg:(defF&&defF.st?defF.st.eva:0)), 0.15, 1);
       if(Math.random()>_accRate){
         if(_fxAcc && _fxAcc.rollout) vsClear(atkF,"rollN");
         lines.push(atkSp.name+" 的 "+mv.name+" 打空了！");
@@ -291,12 +294,14 @@ function applyMove(mv, atkSp, defSp, atkIsSelf, defMax){
   if(mv.cat === "变化"){
     var _fx=_blk || {};
     var _hasTargetOpp=!!(_fx.debuff||mv.debuff||_fx.status||mv.status||_fx.taunt||_fx.disable||_fx.seed||_fx.trap||_fx.nightmare||_fx.healBlock||_fx.torment||_fx.yawn||_fx.embargo||_fx.encore||_fx.spite||_fx.soak||_fx.meanLook||_fx.confuse||_fx.hazard||_fx.phaze||_fx.telekinesis||_fx.curse||_fx.psychoShift||_fx.painSplit);
-    if(vsGet(defF,"magicCoat") && _hasTargetOpp && !_fx.magicCoat){
-      vsClear(defF,"magicCoat");
-      lines.push("🪞 "+defSp.name+" 的护盾将「"+mv.name+"」反弹了回来！");
+    if((vsGet(defF,"magicCoat") || (typeof defAb==="function" && defAb(defF,atkF)==="magic-bounce")) && _hasTargetOpp && !_fx.magicCoat){
+      if(vsGet(defF,"magicCoat")) vsClear(defF,"magicCoat");
+      lines.push("🪞 "+defSp.name+(vsGet(defF,"magicCoat")?"":" 的【魔法镜】")+"将「"+mv.name+"」反弹了回来！");
       var _swF=atkF; atkF=defF; defF=_swF; var _swS=atkSp; atkSp=defSp; defSp=_swS;
       atkIsSelf=!atkIsSelf;
     }
+    var _mvPriSt=(mv.pri||0)+(typeof abPriorityMod==="function"?abPriorityMod(atkF,mv):0);
+    if(typeof abTypeImmunity==="function" && _hasTargetOpp && abTypeImmunity(mv,mv.type,atkF,defF,atkIsSelf,_mvPriSt,lines)) return lines;
     var _buff=mv.buff || _fx.buff, _debuff=mv.debuff || _fx.debuff, _status=mv.status || _fx.status;
     var _heal=_fx.selfSleep ? 0 : (mv.heal || _fx.heal);
     var _hadStat=!!(_buff||_debuff);
@@ -328,15 +333,17 @@ function applyMove(mv, atkSp, defSp, atkIsSelf, defMax){
         var ds=[]; Object.keys(_debuff).forEach(function(k){
           var dv=_debuff[k];
           if(dv>0 && vsGet(defF,"mist")>0) ds.push(stLabel(k)+" 被白雾保护，没有下降");
-          else ds.push(addStage(defF,k,-dv));
+          else ds.push(addStage(defF,k,-dv,true,lines));
         });
         lines.push((_buff?"":"对手被 "+mv.name+" 影响：")+ds.join("；"));
       }
     }
     if(_status&&Math.random()<(_status.chance===undefined?1:_status.chance)){
       if(_defHasSub) lines.push("🧸 替身挡下了异常状态！");
-      else if(setStatus(defF,_status.k)) lines.push(defF===selfP?("你中了"+STATUS_NAME[_status.k]+"！"):(defSp.name+" 陷入了"+STATUS_NAME[_status.k]+"状态！"));
-      else lines.push("对 "+defSp.name+" 没有效果！");
+      else if(setStatus(defF,_status.k,atkF)){
+        lines.push(defF===selfP?("你中了"+STATUS_NAME[_status.k]+"！"):(defSp.name+" 陷入了"+STATUS_NAME[_status.k]+"状态！"));
+        if(typeof abOnStatusApplied==="function") abOnStatusApplied(defF,atkF,_status.k,lines);
+      }else lines.push("对 "+defSp.name+" 没有效果！");
     }
     if(_defHasSub && _isSubBlockedVolatile(_fx)){
       lines.push("🧸 替身挡下了 "+mv.name+" 的附加效果！");
@@ -347,8 +354,15 @@ function applyMove(mv, atkSp, defSp, atkIsSelf, defMax){
     return lines;
   }
   var effType=(fldGlobal("ionDeluge")>0 && mv.type==="nor")?"elec":mv.type;
-  var e=effBattle(mv.type,defSp,defF);
-  if(e===0 && vsGet(atkF,"noImmune")>0){ e=1; lines.push("👁 "+atkSp.name+" 看穿了对手，属性免疫失效！"); }
+  var _abTm=(typeof abMoveTypeMod==="function")?abMoveTypeMod(atkF,mv,effType):{type:effType,boost:1};
+  effType=_abTm.type;
+  var _mvPriAtk=(mv.pri||0)+(typeof abPriorityMod==="function"?abPriorityMod(atkF,mv):0);
+  if(typeof abTypeImmunity==="function" && abTypeImmunity(mv,effType,atkF,defF,atkIsSelf,_mvPriAtk,lines)){
+    if(_blk && _blk.rollout) vsClear(atkF,"rollN");
+    return lines;
+  }
+  var e=effBattle(effType,defSp,defF,atkF);
+  if(e===0 && (vsGet(atkF,"noImmune")>0 || (typeof abCanBypassGhost==="function" && abCanBypassGhost(atkF,effType)))){ e=1; lines.push("👁 "+atkSp.name+" 看穿了对手，属性免疫失效！"); }
   if(e===0){
     if(_blk && _blk.rollout) vsClear(atkF,"rollN");
     lines.push(atkSp.name+" 的 "+mv.name+" 对 "+defSp.name+" 没有效果……（"+TYPE_NAME[effType]+" → "+fighterTypes(defF,defSp).map(function(t){return TYPE_NAME[t]||t;}).join("·")+"）");
@@ -374,18 +388,17 @@ function applyMove(mv, atkSp, defSp, atkIsSelf, defMax){
   if(_defUsesPhys) _defFn=_wr?spDefOf:(_dPt?atkOf:defOf);
   else _defFn=_wr?(_dPt?atkOf:defOf):spDefOf;
   var _defVal=_defFn(defSpObj,defLv,defTrait,_defSh);
-  var _wth=fldWeather(), _trn=fldTerrain(), _defTs=fighterTypes(defF,defSp);
+  var _wth=(typeof abWeatherActive==="function")?abWeatherActive():fldWeather(), _trn=fldTerrain(), _defTs=fighterTypes(defF,defSp);
   if(_wth==="sand" && !_defUsesPhys && _defTs.indexOf("rock")>=0) _defVal=Math.round(_defVal*1.3);
   if(_wth==="snow" && _defUsesPhys && _defTs.indexOf("ice")>=0) _defVal=Math.round(_defVal*1.5);
-  var statMul=_atkVal/Math.max(1,_defVal);
   var _atkKey=(_ax&&_ax.foulPlay)?"atk":(_isSpecial?"spa":(vsGet(atkF,"powerTrick")?"def":"atk"));
   var _defKey=_defUsesPhys?(_wr?"spDef":(_dPt?"atk":"def")):(_wr?(_dPt?"atk":"def"):"spDef");
-  var atkM=1, stag=(_ax&&_ax.foulPlay)?stageMult(defF,"atk"):stageMult(atkF,_atkKey), dstag=stageMult(defF,_defKey), mult2=1;
-  if(!_isSpecial && atkF.st && atkF.st.status && atkF.st.status.k==="burn") atkM*=0.5;
+  var atkM=1, stag=(_ax&&_ax.foulPlay)?stageMult(defF,"atk"):stageMult(atkF,_atkKey), dstag=stageMult(defF,_defKey), mult2=(_abTm.boost||1);
   if(_wth==="sun"){ if(effType==="fire") mult2*=1.5; else if(effType==="water") mult2*=0.5; }
   if(_wth==="rain"){ if(effType==="water") mult2*=1.5; else if(effType==="fire") mult2*=0.5; }
   if(_trn==="elec" && effType==="elec") mult2*=1.3;
   if(_trn==="grass" && effType==="grass") mult2*=1.3;
+  if(_trn==="psychic" && effType==="psychic") mult2*=1.3;
   if(_trn==="misty" && effType==="dragon") mult2*=0.5;
   if(fldGlobal("mudSport")>0 && effType==="elec") mult2*=0.5;
   if(fldGlobal("waterSport")>0 && effType==="fire") mult2*=0.5;
@@ -395,10 +408,6 @@ function applyMove(mv, atkSp, defSp, atkIsSelf, defMax){
   if(_ax && _ax.beatUp) hits=atkIsSelf?Math.max(1,alivePets().length):3;
   else if(_hitsSrc) hits=ri(_hitsSrc[0],_hitsSrc[1]);
   var _defSide=(atkIsSelf?"foe":"me");
-  var critRate=0.06+0.04*clamp(atkF.st?atkF.st.crit:0,0,6)+(mv.crit||0)+0.08*((_ax&&_ax.critRate)||0);
-  var crit=!(B && fldGet(_defSide,"lc")) && (vsGet(atkF,"laserFocus")>0 || !!(_ax&&_ax.alwaysCrit) || Math.random()<critRate);
-  if(vsGet(atkF,"laserFocus")>0) vsClear(atkF,"laserFocus");
-  if(crit){ stag=Math.max(1,stag); dstag=Math.min(1,dstag); }
   var _lvTerm=2*atkLv/5+2, _pw=mv.power;
   if(_ax){
     var spRes=calcSpecPower(mv,_ax,atkF,defF,atkSp,defSp,atkIsSelf,lines);
@@ -412,10 +421,18 @@ function applyMove(mv, atkSp, defSp, atkIsSelf, defMax){
     _pw=spRes.pw;
   }
   var _stab=(fighterTypes(atkF, atkSp).indexOf(effType)>=0)?1.5:1;
+  var _abCtx={atkF:atkF,defF:defF,mv:mv,effType:effType,isSpecial:_isSpecial,defUsesPhys:_defUsesPhys,atkIsSelf:atkIsSelf,atkVal:_atkVal,defVal:_defVal,pw:_pw,stab:_stab,e:e,mult2:mult2,stag:stag,dstag:dstag,hits:hits,maxHits:_hitsSrc?_hitsSrc[1]:1,critRate:0.06+0.04*clamp(atkF.st?atkF.st.crit:0,0,6)+(mv.crit||0)+0.08*((_ax&&_ax.critRate)||0),critMul:1.6,forceCrit:false,noCrit:false,ignoreScreens:false,ignoreBurn:false,suppressSecondary:false};
+  if(typeof abDamageContext==="function") abDamageContext(_abCtx);
+  _atkVal=_abCtx.atkVal; _defVal=_abCtx.defVal; _pw=_abCtx.pw; _stab=_abCtx.stab; mult2=_abCtx.mult2; stag=_abCtx.stag; dstag=_abCtx.dstag; hits=_abCtx.hits;
+  if(!_isSpecial && !_abCtx.ignoreBurn && atkF.st && atkF.st.status && atkF.st.status.k==="burn") atkM*=0.5;
+  var statMul=_atkVal/Math.max(1,_defVal);
+  var crit=!_abCtx.noCrit && !(B && fldGet(_defSide,"lc")) && (_abCtx.forceCrit || vsGet(atkF,"laserFocus")>0 || !!(_ax&&_ax.alwaysCrit) || Math.random()<_abCtx.critRate);
+  if(vsGet(atkF,"laserFocus")>0) vsClear(atkF,"laserFocus");
+  if(crit){ stag=Math.max(1,stag); dstag=Math.min(1,dstag); }
   var _specDmg=false, _selfSacrifice=false, dmg=0;
   function _oneHitDmg(){
     var _core=Math.floor(Math.floor(_lvTerm*_pw*statMul)/50)+2;
-    var base=_core*DMG_K*_stab*e*atkM*stag*mult2*(0.85+Math.random()*0.3)*(crit?1.6:1)/dstag;
+    var base=_core*DMG_K*_stab*e*atkM*stag*mult2*(0.85+Math.random()*0.3)*(crit?_abCtx.critMul:1)/dstag;
     return Math.max(1,Math.round(base));
   }
   if(_ax && (_ax.bide||_ax.fixedDamage||_ax.psywave||_ax.halfHp||_ax.finalGambit||_ax.endeavor||_ax.ohko||_ax.counter)){
@@ -460,14 +477,14 @@ function applyMove(mv, atkSp, defSp, atkIsSelf, defMax){
     var _rn=Math.min(5,(vsGet(atkF,"rollN")||0)+1); vsSet(atkF,"rollN",_rn>=5?0:_rn);
     if(_rn>1){ _rollMul=Math.pow(2,_rn-1); lines.push("🌀 连续第 "+_rn+" 次，威力提升！"); }
   }else if(atkF && !vsGet(atkF,"charging")) vsClear(atkF,"rollN");
-  var _screenRf=(!_specDmg && !crit && _defUsesPhys && fldGet(_defSide,"rf"));
-  var _screenLs=(!_specDmg && !crit && !_defUsesPhys && fldGet(_defSide,"ls"));
+  var _screenRf=(!_specDmg && !crit && !_abCtx.ignoreScreens && _defUsesPhys && fldGet(_defSide,"rf"));
+  var _screenLs=(!_specDmg && !crit && !_abCtx.ignoreScreens && !_defUsesPhys && fldGet(_defSide,"ls"));
   if(_ax && _ax.breakWalls && B && B.fld){
     if(fldGet(_defSide,"ls")||fldGet(_defSide,"rf")){ delete fldOf(_defSide).ls; delete fldOf(_defSide).rf; lines.push("💥 "+atkSp.name+" 击碎了对手场上的光墙与反射壁！"); _screenRf=false; _screenLs=false; }
   }
   var capOf=(e>=2 || (atkLv-defLv)>=15 || _specDmg || (_ax&&_ax.ohko)) ? _tgtMax : Math.max(1, Math.round(_tgtMax*0.85));
   if(_ax && _ax.ohko) capOf=99999;
-  var _skipDefFX=false, _totalDmg=0, _actualHits=0, _realDealt=0;
+  var _skipDefFX=false, _totalDmg=0, _actualHits=0, _realDealt=0, _prevDefHp=(atkIsSelf?B.ehp:selfHp());
   for(var hi=0;hi<hits;hi++){
     var hd1=_specDmg?dmg:_oneHitDmg();
     if(!_specDmg){
@@ -482,7 +499,7 @@ function applyMove(mv, atkSp, defSp, atkIsSelf, defMax){
     }
     _actualHits++;
     var _curDefHp=(atkIsSelf?B.ehp:selfHp());
-    if(hd1>0 && vsGet(defF,"sub")>0){
+    if(hd1>0 && vsGet(defF,"sub")>0 && !_abCtx.ignoreScreens && !SOUND_MOVES[mv.name]){
       var _subHp=vsGet(defF,"sub"), _absorb=Math.min(_subHp,hd1);
       _subHp-=_absorb;
       if(_subHp<=0){ vsClear(defF,"sub"); lines.push("💥 "+defSp.name+" 的替身承受了 "+_absorb+" 点伤害并碎裂了！"); }
@@ -490,6 +507,7 @@ function applyMove(mv, atkSp, defSp, atkIsSelf, defMax){
       _skipDefFX=true; continue;
     }
     _skipDefFX=false;
+    if(typeof abBeforeHitDmg==="function") hd1=abBeforeHitDmg(mv,atkF,defF,hd1,_curDefHp,_tgtMax,lines);
     if(_ax && _ax.falseSwipe && hd1>=_curDefHp) hd1=Math.max(0,_curDefHp-1);
     if(hd1>0 && vsGet(defF,"endure") && hd1>=_curDefHp){
       hd1=Math.max(0,_curDefHp-1);
@@ -534,8 +552,11 @@ function applyMove(mv, atkSp, defSp, atkIsSelf, defMax){
   var et=effText(e);
   if(et) lines.push(et+"（"+TYPE_NAME[effType]+" → "+_defTs.map(function(t){return TYPE_NAME[t]||t;}).join("·")+"）");
   else if(e<1) lines.push("效果不太好……");
+  if(_realDealt>0 && !_skipDefFX && typeof abAfterHit==="function"){
+    abAfterHit(mv,atkF,defF,_realDealt,effType,crit,atkIsSelf,_tgtDown,_prevDefHp,lines);
+  }
   var _rcRate=mv.recoil || (_ax&&_ax.recoil) || 0;
-  if(_rcRate && _realDealt>0 && !_selfSacrifice){
+  if(_rcRate && _realDealt>0 && !_selfSacrifice && !(typeof abBlocksRecoil==="function" && abBlocksRecoil(atkF))){
     var rc=Math.max(1,Math.round(_realDealt*_rcRate));
     if(atkIsSelf) setSelfHp(selfHp()-rc); else B.ehp=Math.max(0,B.ehp-rc);
     lines.push("反作用力让 "+atkSp.name+" 也吃了 "+rc+" 点伤害。");
@@ -544,8 +565,13 @@ function applyMove(mv, atkSp, defSp, atkIsSelf, defMax){
   var _atkHpNow=(atkIsSelf?selfHp():B.ehp);
   if(_drRate && _realDealt>0 && _atkHpNow>0 && !healBlocked(atkF)){
     var hd=Math.max(1,Math.round(_realDealt*_drRate));
-    healTo(_atkHpNow+hd);
-    lines.push("顺手吸回了 "+hd+" 点 HP！");
+    if(typeof abDrainReverse==="function" && abDrainReverse(defF)){
+      hurtFighter(atkF,hd,atkIsSelf);
+      abLog(lines,defF,"liquid-ooze","反噬了 "+hd+" 点 HP！");
+    }else{
+      healTo(_atkHpNow+hd);
+      lines.push("顺手吸回了 "+hd+" 点 HP！");
+    }
   }
   _atkHpNow=(atkIsSelf?selfHp():B.ehp);
   if(_realDealt>0 && !_skipDefFX && atkF && atkF.held==="shell_bell" && !healBlocked(atkF) && _atkHpNow>0 && _atkHpNow<maxOf()){
@@ -561,23 +587,26 @@ function applyMove(mv, atkSp, defSp, atkIsSelf, defMax){
       lines.push("🔮 生命宝珠的反噬让 "+atkSp.name+" 损失了 "+_lo+" 点 HP。");
     }
   }
-  if(mv.skip&&!_skipDefFX&&Math.random()<mv.skip){
+  var _secMul=(_abCtx.suppressSecondary)?0:((typeof abSecChanceMul==="function")?abSecChanceMul(atkF,defF):1);
+  if(mv.skip&&!_skipDefFX&&_secMul>0&&Math.random()<mv.skip*_secMul){
     if(atkIsSelf){ B.eSkip=true; lines.push("糊它一脸泥！它下回合要忙着擦脸了！"); }
     else{ B.sSkip=true; lines.push("你被糊了一脸泥，下回合行动会迟缓！"); }
   }
-  if(mv.status&&!_skipDefFX&&Math.random()<(mv.status.chance||1)){
-    if(setStatus(defF,mv.status.k)){
+  if(mv.status&&!_skipDefFX&&_secMul>0&&Math.random()<(mv.status.chance||1)*_secMul){
+    if(setStatus(defF,mv.status.k,atkF)){
       lines.push(defF===selfP?("附加效果：你陷入了"+STATUS_NAME[mv.status.k]+"！")
         :(defSp.name+" 陷入了"+STATUS_NAME[mv.status.k]+"状态！"));
+      if(typeof abOnStatusApplied==="function") abOnStatusApplied(defF,atkF,mv.status.k,lines);
     }
   }
   if(_ax){
     var _axChance=(_ax.statChance===undefined?100:_ax.statChance);
-    var _axHit=(_axChance>=100)||(Math.random()*100<_axChance);
-    if(_ax.status && !mv.status && !_skipDefFX && Math.random()<(_ax.status.chance===undefined?1:_ax.status.chance)){
-      if(setStatus(defF,_ax.status.k)){
+    var _axHit=_secMul>0 && ((_axChance>=100)||(Math.random()*100<_axChance*_secMul));
+    if(_ax.status && !mv.status && !_skipDefFX && _secMul>0 && Math.random()<(_ax.status.chance===undefined?1:_ax.status.chance)*_secMul){
+      if(setStatus(defF,_ax.status.k,atkF)){
         lines.push(defF===selfP?("附加效果：你陷入了"+STATUS_NAME[_ax.status.k]+"！")
           :(defSp.name+" 陷入了"+STATUS_NAME[_ax.status.k]+"状态！"));
+        if(typeof abOnStatusApplied==="function") abOnStatusApplied(defF,atkF,_ax.status.k,lines);
       }
     }
     if(_ax.buff && _axHit){
@@ -588,7 +617,7 @@ function applyMove(mv, atkSp, defSp, atkIsSelf, defMax){
       var _ds=[]; Object.keys(_ax.debuff).forEach(function(k){
         var dv2=_ax.debuff[k];
         if(dv2>0 && vsGet(defF,"mist")>0) _ds.push(stLabel(k)+" 被白雾保护，没有下降");
-        else _ds.push(addStage(defF,k,-dv2));
+        else _ds.push(addStage(defF,k,-dv2,true,lines));
       });
       lines.push("（"+mv.name+" 的附加效果）"+_ds.join("；"));
     }
@@ -624,7 +653,8 @@ function useMove(mid){
     }
     var me=leadSp(), foeSp=B.esp;
     if(!B.eMid) B.eMid=pickFoeMove();
-    var myPri=isStruggle?0:priOf(mid), foePri=(B.eMid==="__struggle__")?0:priOf(B.eMid);
+    var myPri=(isStruggle?0:priOf(mid))+(typeof abPriorityMod==="function"&&!isStruggle?abPriorityMod(pet,MOVES[mid]):0);
+    var foePri=((B.eMid==="__struggle__")?0:priOf(B.eMid))+(typeof abPriorityMod==="function"&&B.eMid!=="__struggle__"?abPriorityMod(B.foe,MOVES[B.eMid]):0);
     var priEdge=foePri-myPri;
     var foeFirst = (priEdge>0) || (priEdge===0 && spdOf(B.foe)>spdOf(pet) && (pet.lv||1)>5);
     if(foeFirst && priEdge===0 && pet.held==="quick_claw" && Math.random()<0.20){
@@ -674,7 +704,10 @@ function playerStrike(mid,noFoeTurn){
     if(noFoeTurn) endPlayerAfterFoe(); else enemyTurnSoon();
     return;
   }
-  if(!isStruggle && !lockMid && B.sPP[mid]>0) B.sPP[mid]--;
+  if(!isStruggle && !lockMid && B.sPP[mid]>0){
+    B.sPP[mid]--;
+    if(typeof activeAb==="function" && activeAb(B.foe)==="pressure" && B.sPP[mid]>0) B.sPP[mid]--;
+  }
   lines=lines.concat(applyMove(mvObj, leadSp(), B.esp, true));
   log(lines.join("\n"));
   refreshHP(); renderMoveRow();

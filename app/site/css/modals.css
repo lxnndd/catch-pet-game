@@ -263,9 +263,9 @@ body.auth-open .title-logo-wrap, body.auth-open .title-save, body.auth-open .tit
 .pet-row .acts{display:flex; gap:6px; flex-wrap:wrap; justify-content:flex-start; flex:1 1 100%; margin-top:2px; padding-top:7px; border-top:1px dashed #e6efe0;}
 .pet-row .acts:empty{display:none;}
 .mini-btn{background:var(--deep); color:#fff; border-radius:10px; padding:7px 11px; min-height:36px; font-size:12.5px; font-weight:700;}
-.mini-btn.gold{background:var(--gold); color:#5a3b00;}
-.mini-btn.gray{background:#d7e2d3; color:#37503f;}
-.mini-btn:disabled{opacity:.45;}
+.mini-btn.gold{background:var(--gold); color:#3d2600;}
+.mini-btn.gray{background:#d7e2d3; color:#2b4032;}
+.mini-btn:disabled{opacity:.5; cursor:not-allowed;}
 /* 宠物详情面板 */
 .pi-hero{
   display:flex; align-items:center; gap:14px; padding:14px; border-radius:18px;
@@ -406,7 +406,7 @@ body.auth-open .title-logo-wrap, body.auth-open .title-save, body.auth-open .tit
 .shop-row .desc b{display:block; font-size:15px;}
 .shop-row .desc span{font-size:12.5px; color:#5c7f68;}
 .buy-btn{background:var(--deep); color:#fff; border-radius:12px; padding:10px 14px; min-height:44px; min-width:86px; font-weight:700; font-size:14px;}
-.buy-btn:disabled{opacity:.4;}
+.buy-btn:disabled{opacity:.6; background:#cfd9cb; color:#4a6054; cursor:not-allowed;}
 /* 翻新商店 / 老虎机 / 背包 / 暗影与黑市样式 */
 .chip.buff{background:#fff6d6; color:#734b00; border:1px solid #f2cf66;}
 .pr-shadow{font-size:11px; font-weight:800; color:#f4e8ff; background:linear-gradient(135deg,#612999,#38145e); padding:1px 7px; border-radius:999px; border:1px solid #a864e8;}
@@ -425,7 +425,7 @@ body.auth-open .title-logo-wrap, body.auth-open .title-save, body.auth-open .tit
 .shop-card .desc small{display:block; font-size:12px; color:#5b7d68; margin-top:2px;}
 .shop-card .sc-acts{display:flex; gap:5px; flex-wrap:wrap; justify-content:flex-end;}
 .buy-btn.sm{min-width:60px; min-height:36px; padding:6px 10px; font-size:12.5px; border-radius:10px;}
-.buy-btn.gold{background:var(--gold); color:#5a3b00;}
+.buy-btn.gold{background:var(--gold); color:#3d2600;}
 .slot-box{
   background:linear-gradient(160deg,#24153d 0%,#3a1d66 60%,#1c1030 100%);
   border-radius:20px; padding:16px 14px; color:#fff; text-align:center;
@@ -456,13 +456,13 @@ body.auth-open .title-logo-wrap, body.auth-open .title-save, body.auth-open .tit
 
 /* SECTION: toast */
 #toast{
-  position:fixed; left:50%; bottom:calc(58px + env(safe-area-inset-bottom)); transform:translate(-50%,20px); z-index:99;
-  background:#123c33; color:#eafbee; font-size:15px; padding:11px 20px;
-  border-radius:999px; box-shadow:var(--shadow); opacity:0; pointer-events:none; transition:.25s; max-width:88%; text-align:center;
+  position:fixed; left:50%; bottom:calc(64px + env(safe-area-inset-bottom)); transform:translate(-50%,20px); z-index:99;
+  background:#123c33; color:#eafbee; font-size:14.5px; padding:10px 18px; width:max-content; max-width:min(88vw, 520px);
+  border-radius:999px; box-shadow:var(--shadow); opacity:0; pointer-events:none; transition:.25s; text-align:center; line-height:1.4;
 }
 #toast.show{opacity:1; transform:translate(-50%,0);}
 @media (max-width:640px){
-  #toast{bottom:calc(54px + env(safe-area-inset-bottom)); font-size:13.5px; padding:9px 16px;}
+  #toast{bottom:calc(56px + env(safe-area-inset-bottom)); font-size:13px; padding:8px 14px; width:max-content; max-width:calc(100vw - 24px);}
 }
 
 /* SECTION: battle status & modes */
@@ -570,3 +570,9 @@ body.auth-open .title-logo-wrap, body.auth-open .title-save, body.auth-open .tit
   .move-btn small{font-size:11.5px;}
   .item-btn{font-size:12px; padding:5px 8px; min-height:36px;}
 }
+.pi-ab-box{margin:8px 0 10px; padding:8px 10px; border-radius:12px; background:linear-gradient(180deg,#f7fbf2,#eef6e7); border:1.5px solid #d5e6cc; display:flex; flex-direction:column; gap:4px;}
+.pi-ab-head{display:flex; align-items:center; flex-wrap:wrap; gap:6px; font-size:12.5px;}
+.pi-ab-pill{font-size:12px; font-weight:800; color:#23573f; background:#e2f2dc; border:1px solid #b9dbb0; padding:1px 8px; border-radius:999px;}
+.pi-ab-pill.ha{color:#6b21a8; background:linear-gradient(135deg,#f3e8ff,#fef3c7); border-color:#c084fc;}
+.pi-ab-ha-tag{font-size:11px; font-weight:800; color:#9333ea;}
+.pi-ab-desc{font-size:12px; color:#4b6858; line-height:1.4;}

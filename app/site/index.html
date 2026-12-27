@@ -3,10 +3,10 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="version" content="1.6.0">
+<meta name="version" content="1.7.0">
 <title>抓宠游戏</title>
-<link rel="stylesheet" href="css/base.css?v=1.6.0">
-<link rel="stylesheet" href="css/modals.css?v=1.6.0">
+<link rel="stylesheet" href="css/base.css?v=1.7.0">
+<link rel="stylesheet" href="css/modals.css?v=1.7.0">
 </head>
 <body>
 <div id="app">
@@ -64,7 +64,7 @@
             <button type="button" class="btn-sm hud-nav-btn hud-gear-btn" id="btn-hud-more" aria-label="更多设置" title="更多设置">⚙</button>
             <div class="hud-more-menu hidden" id="hud-more-menu">
               <button class="btn-sm hud-menu-item" id="btn-account">👤 账号</button>
-              <button class="btn-sm hud-menu-item" id="btn-mute" title="音效开关">🔊</button>
+              <button class="btn-sm hud-menu-item" id="btn-mute" title="音效开关">🔊 音效：开</button>
               <button class="btn-sm hud-menu-item hud-menu-danger" id="btn-reset">重开</button>
             </div>
           </div>
@@ -181,7 +181,7 @@
   <!-- SECTION: hospital modal dom -->
   <div class="overlay hidden" id="panel-hosp">
     <div class="modal">
-      <div class="modal-head"><h2>🏥 宠物医院 <span id="hosp-coins"></span></h2><button class="btn-sm healfix" id="hosp-heal-all" title="全队（含家园）满血 + PP 全满 + 清异常，免费">🛏 全队治疗</button><button class="x-btn" data-close="panel-hosp">✕</button></div>
+      <div class="modal-head"><h2>🏥 宠物医院 <span id="hosp-coins"></span></h2><button class="x-btn" data-close="panel-hosp">✕</button></div>
       <div class="modal-body" id="hosp-body"></div>
     </div>
   </div>
@@ -360,7 +360,7 @@
           <form class="auth-form" id="auth-form">
             <div class="auth-field">
               <label for="auth-user">账号名称</label>
-              <input class="auth-input" id="auth-user" type="text" maxlength="20" autocomplete="username" placeholder="2~20 位中文、字母或数字">
+              <input class="auth-input" id="auth-user" type="text" maxlength="20" autocomplete="username" placeholder="2~20 位中文、字母、数字或下划线">
             </div>
             <div class="auth-field">
               <label for="auth-pass">密码</label>
@@ -391,26 +391,28 @@
   <div id="toast"></div>
 </div>
 
-<script src="data/game-data.js?v=1.6.0"></script>
-<script src="js/config-worlds.js?v=1.6.0"></script>
-<script src="js/pets-save.js?v=1.6.0"></script>
-<script src="js/map-geo.js?v=1.6.0"></script>
-<script src="js/map-terrain.js?v=1.6.0"></script>
-<script src="js/map-roads.js?v=1.6.0"></script>
-<script src="js/world-move.js?v=1.6.0"></script>
-<script src="js/battle-moves.js?v=1.6.0"></script>
-<script src="js/battle-skills-status.js?v=1.6.0"></script>
-<script src="js/battle-effects.js?v=1.6.0"></script>
-<script src="js/battle-trainers.js?v=1.6.0"></script>
-<script src="js/battle-core.js?v=1.6.0"></script>
-<script src="js/battle-catch.js?v=1.6.0"></script>
-<script src="js/ui-pet-docks.js?v=1.6.0"></script>
-<script src="js/ui-dex-shop.js?v=1.6.0"></script>
-<script src="js/ui-market-league.js?v=1.6.0"></script>
-<script src="js/ui-home.js?v=1.6.0"></script>
-<script src="js/ui-home-render.js?v=1.6.0"></script>
-<script src="js/render-fog-world.js?v=1.6.0"></script>
-<script src="js/render-canvas.js?v=1.6.0"></script>
-<script src="js/input-boot.js?v=1.6.0"></script>
+<script src="data/game-data.js?v=1.7.0"></script>
+<script src="data/ability-data.js?v=1.7.0"></script>
+<script src="js/config-worlds.js?v=1.7.0"></script>
+<script src="js/pets-save.js?v=1.7.0"></script>
+<script src="js/map-geo.js?v=1.7.0"></script>
+<script src="js/map-terrain.js?v=1.7.0"></script>
+<script src="js/map-roads.js?v=1.7.0"></script>
+<script src="js/world-move.js?v=1.7.0"></script>
+<script src="js/battle-moves.js?v=1.7.0"></script>
+<script src="js/battle-abilities.js?v=1.7.0"></script>
+<script src="js/battle-skills-status.js?v=1.7.0"></script>
+<script src="js/battle-effects.js?v=1.7.0"></script>
+<script src="js/battle-trainers.js?v=1.7.0"></script>
+<script src="js/battle-core.js?v=1.7.0"></script>
+<script src="js/battle-catch.js?v=1.7.0"></script>
+<script src="js/ui-pet-docks.js?v=1.7.0"></script>
+<script src="js/ui-dex-shop.js?v=1.7.0"></script>
+<script src="js/ui-market-league.js?v=1.7.0"></script>
+<script src="js/ui-home.js?v=1.7.0"></script>
+<script src="js/ui-home-render.js?v=1.7.0"></script>
+<script src="js/render-fog-world.js?v=1.7.0"></script>
+<script src="js/render-canvas.js?v=1.7.0"></script>
+<script src="js/input-boot.js?v=1.7.0"></script>
 </body>
 </html>

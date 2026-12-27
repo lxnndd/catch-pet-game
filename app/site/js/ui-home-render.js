@@ -21,7 +21,7 @@ function openHome(){
     var nCard=document.createElement("div"); nCard.className="nursery-card";
     var nur=document.createElement("div"); nur.className="nursery-stage";
     nur.setAttribute("data-drop-zone","nursery");
-    nur.style.setProperty("--nursery-bg","url(\""+homeAssetUrl("home_nursery_bg")+"\")");
+    nur.style.setProperty("--nursery-bg","url(\""+homeBgUrl("home_nursery_bg")+"\")");
 
     var pA=findPet(breedPick[0]), pB=findPet(breedPick[1]);
     if(!pA || S.box.indexOf(pA)<0){ breedPick[0]=null; pA=null; }
@@ -85,6 +85,10 @@ function openHome(){
             var mTag=document.createElement("span"); mTag.className="egg-pill lock"; mTag.textContent="🔒 遗传1招";
             pTags.appendChild(mTag);
           }
+          if(typeof abHatchSpeedMul==="function" && abHatchSpeedMul()<1){
+            var hTag=document.createElement("span"); hTag.className="egg-pill"; hTag.textContent="🔥 孵蛋加速×2";
+            pTags.appendChild(hTag);
+          }
           pMeta.appendChild(pNm); pMeta.appendChild(pTags);
           prev.appendChild(pAva); prev.appendChild(pMeta);
           actBar.appendChild(prev);
@@ -94,6 +98,12 @@ function openHome(){
           actBar.appendChild(bad);
         }
         nCard.appendChild(actBar);
+      }else{
+        var hintBar=document.createElement("div"); hintBar.className="nursery-action";
+        var hMsg=document.createElement("span");
+        hMsg.textContent="拖入或点下方「🥚 选入」放入 2 只家园伙伴（一公一母同家族/同属性，或搭配百变怪）";
+        hintBar.appendChild(hMsg);
+        nCard.appendChild(hintBar);
       }
     }
     body.appendChild(nCard);
@@ -119,7 +129,7 @@ function openHome(){
     var rCard=document.createElement("div"); rCard.className="ranch-card";
     var stage=document.createElement("div"); stage.className="ranch-stage";
     stage.setAttribute("data-drop-zone","ranch");
-    stage.style.setProperty("--ranch-bg","url(\""+homeAssetUrl("home_ranch_bg")+"\")");
+    stage.style.setProperty("--ranch-bg","url(\""+homeBgUrl("home_ranch_bg")+"\")");
     if(S.box.length){
       var visList=S.box.slice(0, RANCH_SLOTS.length).map(function(p, idx){
         var sx=(typeof p.ranchX==="number"&&isFinite(p.ranchX))?p.ranchX:RANCH_SLOTS[idx].x;
@@ -204,6 +214,9 @@ function homeSwapRow(p, inParty, nowMs){
   var acts=[];
   var idle=!inParty ? homePendingExp(p, nowMs) : null;
   if(!inParty){
+    if(S.party.length<PARTY_MAX && !B){
+      acts.push(miniBtn("🎒 入队","",function(){ moveHomeToParty(p); }));
+    }
     if((p.lv||1)<100 && idle.exp>0){
       var cBtn=miniBtn("✨ 领 +"+idle.exp,"gold",function(){ claimHomeExp(p, false); });
       cBtn.setAttribute("data-pet-claim", p.uid);
@@ -265,6 +278,10 @@ function mmColors(){
 }
 /* v106：ComfyUI 生成并抠图的 2.5D 世界图素预加载 + 主角奔跑插值引擎 */
 var ART={}, TEX_PAT={};
+var TERRAIN_CHUNKS={}, TERRAIN_CHUNK_KEYS=[], TERRAIN_CHUNK_VER=0;
+function clearTerrainChunks(){
+  TERRAIN_CHUNKS={}; TERRAIN_CHUNK_KEYS=[]; TERRAIN_CHUNK_VER++;
+}
 function getWorldPattern(key){
   if(!ctx || !ART[key] || !ART[key]._ok) return null;
   if(!TEX_PAT[key]) TEX_PAT[key]=ctx.createPattern(ART[key], "repeat");
@@ -280,7 +297,10 @@ function getWorldPattern(key){
    "tex_dirt_path","tex_town_stone","tex_sand","tex_snow","tex_cave_rock","tex_lava",
    "house_red","house_blue","house_small","hosp_center","gym_hall","league_hall","black_market"].forEach(function(k){
     var img=new Image();
-    img.onload=function(){ img._ok=true; delete TEX_PAT[k]; if(typeof draw==="function"&&map&&map.length) draw(); };
+    img.onload=function(){
+      img._ok=true;
+      if(k.indexOf("tex_")===0){ delete TEX_PAT[k]; clearTerrainChunks(); }
+    };
     img.src="assets/world/"+k+".webp?v="+encodeURIComponent(GAME_VERSION);
     ART[k]=img;
   });
@@ -316,7 +336,7 @@ function triggerHeroRun(dx,dy,oldGx,oldGy,newGx,newGy,surf){
   HERO.fromGx=cont?cur.x:oldGx; HERO.fromGy=cont?cur.y:oldGy;
   HERO.gx=newGx; HERO.gy=newGy; HERO.t0=now;
   HERO.dur=clamp(moveIntervalMs(),55,280);
-  HERO.runUntil=now+HERO.dur+(isMoveHeld()?70:24);
+  HERO.runUntil=now+HERO.dur+(isMoveHeld()?130:35);
   HERO.step++;
   var spr=isSprinting();
   var specialSurf=(surf===T.WATER||surf===T.DEEP||surf===T.SAND||surf===T.SNOW);
@@ -338,7 +358,7 @@ function startRenderLoop(){
       if(hdir && !B && (!$("enc-panel")||$("enc-panel").classList.contains("hidden"))){
         var hNow=heroNow();
         if(!HERO.t0 || hNow>=HERO.t0+HERO.dur-4){
-          move(hdir[0], hdir[1]);
+          move(hdir[0], hdir[1], true);
         }
       }
       var now=heroNow();

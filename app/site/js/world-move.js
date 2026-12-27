@@ -170,7 +170,7 @@ function hasOpenModal(){
   if(typeof document!=="undefined" && document.querySelector && document.querySelector(".overlay:not(.hidden)")) return true;
   return MODAL_IDS.some(function(id){ var el=$(id); return !!(el && !el.classList.contains("hidden")); });
 }
-function move(dx,dy){
+function move(dx,dy,fromLoop){
   if(!S || $("screen-world").classList.contains("hidden")) return;
   if(B || hasOpenModal()){ if(typeof stopMoveRepeat==="function") stopMoveRepeat(); return; }
   var oldSlot=WORLD_SLOT[curWorldKey()]||{ox:0,oy:0};
@@ -198,7 +198,7 @@ function move(dx,dy){
     if(typeof triggerHeroRun==="function") triggerHeroRun(dx,dy,oldGx,oldGy,gx,gy,nv);
     if(typeof updateNavPill==="function") updateNavPill();
     var unl=checkUnlockWorldSpawn(false);
-    updateWorldHint(); updateHUD(); draw(); save();
+    updateWorldHint(); updateHUD(); if(!fromLoop) draw(); save();
     if(!unl) toast("🗺️ 已进入"+curWorld().name+"地区！");
     return;
   }
@@ -213,7 +213,7 @@ function move(dx,dy){
   if(typeof revealGlobalFog==="function") revealGlobalFog(oldSlot.ox+nx, oldSlot.oy+ny, FOG_VISION_R);
   if(typeof triggerHeroRun==="function") triggerHeroRun(dx,dy,oldGx,oldGy,oldSlot.ox+nx,oldSlot.oy+ny,tv);
   /* v29：野外 NPC 已全部移除，训练师对战改为道馆挑战（见 openGym） */
-  checkUnlockWorldSpawn(false);
+  var unlHere=checkUnlockWorldSpawn(false);
   if(typeof checkNavArrival==="function") checkNavArrival();
   if(typeof updateNavPill==="function") updateNavPill();
   updateWorldHint();
@@ -225,18 +225,22 @@ function move(dx,dy){
   if(tv===T.BLACKMARKET){ updateHUD(); draw(); save(); if(prevTv!==T.BLACKMARKET){ stopMoveRepeat(); openBlackMarket(); } return; }
   if(tv===T.SIGN){ updateHUD(); draw(); save(); if(prevTv!==T.SIGN){ stopMoveRepeat(); openSignpost(nx,ny); } return; }
   var got=checkSparkle(nx,ny);
-  if(typeof checkRegionChest==="function") checkRegionChest(nx,ny);
-  var _er=inTownAt(nx,ny) ? 0 : encRateOf(tv);
+  var gotChest=(typeof checkRegionChest==="function")?checkRegionChest(nx,ny):false;
+  var _er=(inTownAt(nx,ny) ? 0 : encRateOf(tv))*(typeof abEncRateMul==="function"?abEncRateMul():1);
   if(!got && _er>0){
     if(S.repelSteps>0){
       S.repelSteps--;
+      if($("hud-repel-chip")) $("hud-repel-chip").classList.toggle("hidden", S.repelSteps<=0);
+      if($("hud-repel")) $("hud-repel").textContent=S.repelSteps;
       if(S.repelSteps===0) toast("🧴 驱虫喷雾效果消退了");
     }else{
       maybeSpawnSparkle();
       if(Math.random()<_er){ stopMoveRepeat(); draw(); openEncounter(rollEnemy()); return; }
     }
   }
-  updateHUD(); draw(); save();
+  if(got || gotChest || unlHere){ updateHUD(); if(!fromLoop) draw(); save(); return; }
+  if(!fromLoop) draw();
+  if(typeof scheduleMoveSave==="function") scheduleMoveSave(); else save();
 }
 function regionHint(x,y){
   var reg=regionAt(x,y);
@@ -525,6 +529,7 @@ function confirmBranchEvo(pet, toId){
   var fromId=pet.sp, fromSp=byId(fromId), toSp=byId(toId);
   var snap0=petStatSnap(pet), wasDown=(pet.hp<=0);
   pet.sp=toId; pet.evoDefer=null; pet.pp=null; pet.ppSp=null;
+  if(typeof syncAbilityOnEvo==="function") syncAbilityOnEvo(pet, toId);
   pet.hp=wasDown?0:maxHpOf(pet);
   if(pet.st) pet.st.status=null;
   S.discovered[toId]=1;
@@ -579,7 +584,8 @@ function runEvoCheck(){
       /* v49：倒下的宠进化后**不应被"复活"** —— 原来一律 p.hp=maxHpOf(p)，
          等于给战斗中濒死的宠补满血（配合全队经验分配时还会让「倒下不参与」判断失效）。 */
       var wasDown=(p.hp<=0);
-      p.sp=to; p.evoDefer=null; p.pp=null; p.ppSp=null; p.hp=wasDown?0:maxHpOf(p);   /* 进化后种族值提升 → 上限跳升并补满；倒下则保持倒下 */
+      p.sp=to; p.evoDefer=null; p.pp=null; p.ppSp=null; p.hp=wasDown?0:maxHpOf(p);
+      if(typeof syncAbilityOnEvo==="function") syncAbilityOnEvo(p, to);
       if(p.st) p.st.status=null;
       S.discovered[to]=1;
       if(p.shiny) markShinyDex(to);

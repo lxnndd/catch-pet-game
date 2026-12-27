@@ -12,6 +12,7 @@ var TOKEN_PRIZES=[
   {kind:"pet", id:"pk-374", cost:800,  tag:"准神幼体"},
   {kind:"pet", id:"pk-885", cost:800,  tag:"准神幼体"},
   {kind:"pet", id:"kz-137", cost:1200, tag:"限定主力"},
+  {kind:"item", id:"ability_patch", cost:500, tag:"解锁梦特"},
   {kind:"ball", idx:4,      cost:1500, tag:"100% 必中"}
 ];
 function rollSlotSym(){
@@ -203,6 +204,18 @@ function openShop(){
           toast("🎯 兑换成功！获得 "+b.name);
         });
         body.appendChild(makeShopCard(b.emoji, b.name, b.desc, "持有 "+cnt, [btn]));
+      }else if(pr.kind==="item"){
+        var itd=itemDef(pr.id); if(!itd) return;
+        var icnt=(S.items&&S.items[pr.id])||0;
+        var ibtn=document.createElement("button"); ibtn.className="buy-btn sm gold"; ibtn.textContent="🎟️ "+pr.cost;
+        ibtn.disabled=((S.tokens||0)<pr.cost);
+        ibtn.addEventListener("click",function(){
+          if((S.tokens||0)<pr.cost){ toast("🎟️ 游戏币不够，去老虎机赚一些吧！"); return; }
+          S.tokens-=pr.cost; S.items=S.items||{}; S.items[pr.id]=(S.items[pr.id]||0)+1;
+          save(); updateHUD(); openShop();
+          toast(itd.ico+" 兑换成功！获得 "+itd.name);
+        });
+        body.appendChild(makeShopCard(itd.ico, itd.name, itd.desc, icnt?("持有 "+icnt):pr.tag, [ibtn]));
       }else{
         var sp=byId(pr.id); if(!sp) return;
         var av=document.createElement("span"); av.textContent=sp.emoji; setAvatar(av, sp);
@@ -309,6 +322,10 @@ function openBlackMarket(){
       if(S.coins<off.price){ toast("金币不够 🪙"+off.price); return; }
       S.coins-=off.price; off.sold=true;
       var pet=newPet(sp.id);
+      if(typeof rollAbilityForSpecies==="function"){
+        var bAb=rollAbilityForSpecies(sp.id,{haRate:0.35});
+        pet.ability=bAb.ability; pet.abSlot=bAb.abSlot;
+      }
       pet.lv=off.lv; pet.trait=off.trait; pet.shadow=1;
       pet.hp=maxHpOf(pet);
       ensureMoves(pet);
@@ -356,6 +373,26 @@ function openBlackMarket(){
     dcActs.push(dcUse);
   }
   body.appendChild(makeShopCard(dc.ico, dc.name, dc.desc, dcCnt?("持有 "+dcCnt):"", dcActs));
+
+  var ap=itemDef("ability_patch");
+  if(ap){
+    var apActs=[];
+    var apBuy=document.createElement("button"); apBuy.className="buy-btn sm gold"; apBuy.textContent="🪙 "+ap.price;
+    apBuy.disabled=S.coins<ap.price;
+    apBuy.addEventListener("click",function(){
+      if(S.coins<ap.price){ toast("金币不够"); return; }
+      S.coins-=ap.price; S.items=S.items||{}; S.items[ap.id]=(S.items[ap.id]||0)+1; save(); updateHUD(); openBlackMarket();
+      toast(ap.ico+" 购入 "+ap.name+" ×1");
+    });
+    apActs.push(apBuy);
+    var apCnt=(S.items&&S.items[ap.id])||0;
+    if(apCnt>0){
+      var apUse=document.createElement("button"); apUse.className="buy-btn sm"; apUse.textContent="使用";
+      apUse.addEventListener("click",function(){ useItemNow(ap.id, openBlackMarket); });
+      apActs.push(apUse);
+    }
+    body.appendChild(makeShopCard(ap.ico, ap.name, ap.desc, apCnt?("持有 "+apCnt):"", apActs));
+  }
 
   var hSec=document.createElement("div"); hSec.className="pi-sec-head"; hSec.style.marginTop="10px";
   hSec.innerHTML="<b>🎒 稀有携带物</b>";
@@ -619,13 +656,14 @@ function openHospital(){
   var hurtN=0;
   all.forEach(function(p){ if(p.hp<maxHpOf(p)||ppLow(p)||(p.st&&p.st.status)) hurtN++; });
   if(all.length){
-    var full2=miniBtn(hurtN?("🛏 全队免费治愈（"+hurtN+" 只需恢复）"):"🛏 全队状态已满（免费）","gold",function(){
+    var full2=miniBtn(hurtN?("🛏 全队免费治愈（"+hurtN+" 只需恢复）"):"🛏 全队状态已满（免费）",hurtN?"gold":"gray",function(){
       var need=all.some(function(p){return p.hp<maxHpOf(p) || ppLow(p) || (p.st&&p.st.status);});
       if(!need){ toast("大家都精神饱满，不用治啦～"); return; }
       all.forEach(function(p){ p.hp=maxHpOf(p); clearStatus(p); healPP(p); });
       save(); updateHUD(); openHospital();
       toast("🛏 全队满血 + PP 全满！");
     });
+    if(!hurtN) full2.disabled=true;
     full2.style.cssText="width:100%;min-height:42px;margin-bottom:10px;";
     body.appendChild(full2);
   }else{

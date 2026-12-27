@@ -678,6 +678,10 @@ async function run() {
     const mobWorld = await cdp.evalJs(`
       syncHudOverlayLayout();
       toast('测试提示：布局无遮挡');
+      return true;
+    `);
+    await sleep(320);
+    const mobRects = await cdp.evalJs(`
       const hud = $("hud").getBoundingClientRect();
       const mm = $("minimap").getBoundingClientRect();
       const dp = $("dock-party").getBoundingClientRect();
@@ -686,11 +690,11 @@ async function run() {
       const hnt = $("hint").getBoundingClientRect();
       return { hudB: hud.bottom, mmT: mm.top, mmB: mm.bottom, dpT: dp.top, dbT: db.top, tstB: tst.bottom, hntT: hnt.top };
     `);
-    assert(mobWorld.hudB <= mobWorld.mmT + 0.5, `手机端 HUD 遮挡小地图 (${mobWorld.hudB} > ${mobWorld.mmT})`);
-    assert(mobWorld.mmB <= mobWorld.dpT + 0.5, `手机端小地图遮挡左侧随身栏 (${mobWorld.mmB} > ${mobWorld.dpT})`);
-    assert(mobWorld.hudB <= mobWorld.dbT + 0.5, `手机端 HUD 遮挡右侧道具栏 (${mobWorld.hudB} > ${mobWorld.dbT})`);
-    assert(mobWorld.tstB <= mobWorld.hntT + 0.5, `手机端 Toast 遮挡底栏 (${mobWorld.tstB} > ${mobWorld.hntT})`);
-    step('11. 手机窄屏 HUD/小地图/边栏/Toast/底栏 0 重叠', `间距 ${(mobWorld.mmT - mobWorld.hudB).toFixed(0)}px / ${(mobWorld.hntT - mobWorld.tstB).toFixed(0)}px`);
+    assert(mobRects.hudB <= mobRects.mmT + 0.5, `手机端 HUD 遮挡小地图 (${mobRects.hudB} > ${mobRects.mmT})`);
+    assert(mobRects.mmB <= mobRects.dpT + 0.5, `手机端小地图遮挡左侧随身栏 (${mobRects.mmB} > ${mobRects.dpT})`);
+    assert(mobRects.hudB <= mobRects.dbT + 0.5, `手机端 HUD 遮挡右侧道具栏 (${mobRects.hudB} > ${mobRects.dbT})`);
+    assert(mobRects.tstB <= mobRects.hntT + 0.5, `手机端 Toast 遮挡底栏 (${mobRects.tstB} > ${mobRects.hntT})`);
+    step('11. 手机窄屏 HUD/小地图/边栏/Toast/底栏 0 重叠', `间距 ${(mobRects.mmT - mobRects.hudB).toFixed(0)}px / ${(mobRects.hntT - mobRects.tstB).toFixed(0)}px`);
 
     // 12. Console & HTTP errors check
     assert(cdp.consoleErrors.length === 0, `控制台出现报错: ${cdp.consoleErrors.join(' | ')}`);

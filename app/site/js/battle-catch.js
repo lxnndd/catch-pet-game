@@ -136,6 +136,7 @@ function enemyFainted(){
   var lvF=(B.foe&&B.foe.lv)?B.foe.lv:1;
   var res=grantBattleCoins(8 + Math.round(lvF*1.2) + ri(0,4));
   gainExpTeam(trueSp, lvF, false, selfPet());
+  if(typeof abAfterBattleWin==="function") abAfterBattleWin();
   refreshHP();
   $("enemy-sprite").classList.add("faint");
   log("野生的"+trueSp.name+" 眼冒金星！获得 🪙×"+res.got+(res.boost?"（🍀×1.5）":"")+"（压血丢球才能收服）");
@@ -256,6 +257,7 @@ function nextTrainerFoe(){
   if($("enemy-name")) $("enemy-name").className="rar"+clamp(B.esp.rarity,0,2);
   var _hzLog=[TB.t.name+" 派出了下一只："+B.esp.name+"！（奖金已到账 🪙×"+reward+"）"];
   fldEntry("foe", f, _hzLog, false);
+  if(typeof abOnEntry==="function") abOnEntry("foe", f, selfPet(), _hzLog);
   log(_hzLog.join("\n"));
   if(B.ehp<=0){ nextTrainerFoe(); return; }
   B.busy=false;
@@ -365,6 +367,7 @@ function captureSuccess(){
   refreshHP();
   var pet=newPet(sp.id);
   if(B.foe && B.foe.shiny){ pet.shiny=1; markShinyDex(sp.id); }
+  if(B.foe && B.foe.ability){ pet.ability=B.foe.ability; pet.abSlot=B.foe.abSlot; }
   if(B.etrait && TRAITS[B.etrait]) pet.trait=B.etrait;
   if(B.esex) pet.sex=B.esex;
   if(B.foe && B.foe.lv){ pet.lv=B.foe.lv; pet.exp=0; ensureMoves(pet); }
@@ -375,8 +378,9 @@ function captureSuccess(){
   else{ putPetInHome(pet); toBox=true; }
   if(!selfPet()) S.lead=pet.uid;
   var name=(pet.shiny?"✨ 闪光 ":"")+trOf(pet.trait).name+"·"+sp.name;
-  /* v46：收服时把性格效果也写进战斗日志（原来 toast 只露一个名字，玩家不知道它意味着什么） */
+  /* v46：收服时把性格效果也写进战斗日志 */
   log("💫 "+sp.name+" 的性格是「"+trOf(pet.trait).name+"」："+traitDesc(pet.trait));
+  if(typeof abName==="function" && pet.ability) log("✨ "+sp.name+" 的特性是【"+abName(pet.ability)+(abIsHidden(pet)?"·梦特":"")+"】："+abDesc(pet.ability));
   setTimeout(function(){
     closeBattle();
     toast(toBox?("🏡 队伍已满，"+name+" 已送入家园挂机！奖励 🪙×"+bonus):("🎉 抓到 "+name+"！奖励 🪙×"+bonus));
