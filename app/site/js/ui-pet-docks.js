@@ -576,6 +576,7 @@ function updateHUD(){
   }
   syncHudOverlayLayout();
   renderSideDocks();
+  if(typeof updateStoryHudBadge==="function") updateStoryHudBadge();
 }
 var partyTab="pets";
 var DOCK_OPEN={party:null,bag:null};

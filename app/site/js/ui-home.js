@@ -123,6 +123,7 @@ function hatchEgg(eggId){
   if(S.party.length<PARTY_MAX) S.party.push(pet);
   else{ putPetInHome(pet); toBox=true; }
   if(!toBox && !selfPet()) S.lead=pet.uid;
+  S.story=S.story||{}; S.story.eggsHatched=(S.story.eggsHatched||0)+1;
   if(pet.shiny) shinyJingle(); else jingle();
   save(); updateHUD(); openHome();
   toast((pet.shiny?"✨ 孵出闪光 ":"🐣 孵出了 ")+sp.name+sexMeta(pet.sex).sym+"（"+trOf(pet.trait).name+(pet.ability?(" · "+abName(pet.ability)+(abIsHidden(pet)?"梦特":"")):"")+"）"+(toBox?" · 已放进家园":" · 已加入队伍"));

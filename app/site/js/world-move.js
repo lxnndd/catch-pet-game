@@ -164,7 +164,7 @@ function switchWorld(wKey){
   updateWorldHint(); updateHUD(); draw(); save();
   toast("🏠 已传送至"+curWorld().name+"·"+(SPAWN_TOWN?SPAWN_TOWN.name:"起始小屋")+"！");
 }
-var MODAL_IDS=["screen-battle","swap-panel","panel-dex","panel-shop","panel-blackmarket","panel-item-use","panel-hosp","panel-home","panel-petinfo","panel-learn","panel-evo","panel-trainer","panel-worldmap","panel-gym","panel-minimap","panel-sign","panel-spar","panel-confirm","enc-panel","panel-auth"];
+var MODAL_IDS=["screen-battle","swap-panel","panel-dex","panel-shop","panel-blackmarket","panel-item-use","panel-hosp","panel-home","panel-petinfo","panel-learn","panel-evo","panel-trainer","panel-worldmap","panel-gym","panel-minimap","panel-sign","panel-spar","panel-confirm","enc-panel","panel-auth","panel-quest","panel-dialog"];
 function hasOpenModal(){
   if($("screen-battle") && !$("screen-battle").classList.contains("hidden")) return true;
   if(typeof document!=="undefined" && document.querySelector && document.querySelector(".overlay:not(.hidden)")) return true;
@@ -224,6 +224,7 @@ function move(dx,dy,fromLoop){
   if(tv===T.LEAGUE){ updateHUD(); draw(); save(); if(prevTv!==T.LEAGUE){ stopMoveRepeat(); openLeague(); } return; }
   if(tv===T.BLACKMARKET){ updateHUD(); draw(); save(); if(prevTv!==T.BLACKMARKET){ stopMoveRepeat(); openBlackMarket(); } return; }
   if(tv===T.SIGN){ updateHUD(); draw(); save(); if(prevTv!==T.SIGN){ stopMoveRepeat(); openSignpost(nx,ny); } return; }
+  if(typeof checkStoryEventAt==="function" && checkStoryEventAt(nx,ny)){ updateHUD(); draw(); save(); return; }
   var got=checkSparkle(nx,ny);
   var gotChest=(typeof checkRegionChest==="function")?checkRegionChest(nx,ny):false;
   var _er=(inTownAt(nx,ny) ? 0 : encRateOf(tv))*(typeof abEncRateMul==="function"?abEncRateMul():1);

@@ -227,6 +227,7 @@ function freshSave(){
     v:6, coins:60, tokens:0, treats:1, balls:[5,0,0,0,0,0], items:{}, held:{}, repelSteps:0, amuletBattles:0, expCharmBattles:0, bmStock:{},
     badges:[], gymsSeen:{}, discovered:{}, shinyDex:{}, dexClaimed:{}, party:[], box:[], eggs:[], lead:null, uidSeq:1,
     world:"kanto", unlockedWorlds:{kanto:1}, worldPos:{}, fog:{}, fogClaimed:{}, chests:{}, towerFloor:1, towerBest:0, mapSeed:ri(1,999999), leagueIdx:{}, champions:{},
+    story:{mainDone:{},sideDone:{},birds:{},flags:{},eggsHatched:0},
     pos:{x:SPAWN.x,y:SPAWN.y}, steps:0, mapStr:"", sparks:[], beaten:{}
   };
 }
@@ -554,6 +555,7 @@ function normalizeSave(d){
       p.homeBank=Math.max(0, Number(p.homeBank||0));
     });
     d.v=6;
+    if(typeof ensureStoryState==="function") ensureStoryState(d);
     return d;
   }
   if(d.v===1) return migrateV1(d);

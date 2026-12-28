@@ -3,10 +3,10 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="version" content="1.7.0">
+<meta name="version" content="1.8.0">
 <title>抓宠游戏</title>
-<link rel="stylesheet" href="css/base.css?v=1.7.0">
-<link rel="stylesheet" href="css/modals.css?v=1.7.0">
+<link rel="stylesheet" href="css/base.css?v=1.8.0">
+<link rel="stylesheet" href="css/modals.css?v=1.8.0">
 </head>
 <body>
 <div id="app">
@@ -58,6 +58,7 @@
           <button class="btn-sm hud-nav-btn" id="btn-world" title="切换地区">🗺️ 关都</button>
           <button class="btn-sm hud-nav-btn" id="btn-dex" title="图鉴与里程碑">📖 图鉴</button>
           <button class="btn-sm hud-nav-btn" id="btn-home" title="家园牧场与孵蛋">🏡 家园</button>
+          <button class="btn-sm hud-nav-btn" id="btn-quest" title="剧情与支线任务">📜 任务</button>
           <button class="btn-sm hud-nav-btn" id="btn-trainer" title="徽章收集">🏅 徽章</button>
           <button class="btn-sm hud-nav-btn" id="btn-shop" title="冒险商店">🛒 商店</button>
           <div class="hud-more-wrap">
@@ -316,6 +317,27 @@
   <!-- v41：长按技能卡（学习/编辑弹窗、战斗技能条、图鉴技能池）弹出的介绍浮层 -->
   <div id="move-info" class="hidden"></div>
 
+  <!-- SECTION: quest & story dialog modals (v1.7.1) -->
+  <div class="overlay hidden" id="panel-quest">
+    <div class="modal">
+      <div class="modal-head"><h2>📜 任务 <span id="quest-progress"></span></h2><button class="x-btn" data-close="panel-quest">✕</button></div>
+      <div class="modal-body" id="quest-body"></div>
+    </div>
+  </div>
+  <div class="overlay hidden" id="panel-dialog">
+    <div class="modal modal-sm dlg-card">
+      <div class="modal-head"><h2 id="dlg-title">剧情</h2><button class="x-btn" id="dlg-x">✕</button></div>
+      <div class="modal-body">
+        <div class="dlg-head"><span class="dlg-ico" id="dlg-ico">📜</span><b id="dlg-speaker"></b><span class="dlg-step" id="dlg-step">1/1</span></div>
+        <p class="dlg-text" id="dlg-text"></p>
+        <div class="dlg-acts">
+          <button type="button" class="btn-sm btn-ghost" id="dlg-skip">⏩ 跳过</button>
+          <button type="button" class="btn-big dlg-next" id="dlg-next">下一步 ›</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- SECTION: confirm modal dom -->
   <div class="overlay hidden" id="panel-minimap">
     <div class="modal" style="max-width:min(94vw,800px);">
@@ -391,28 +413,38 @@
   <div id="toast"></div>
 </div>
 
-<script src="data/game-data.js?v=1.7.0"></script>
-<script src="data/ability-data.js?v=1.7.0"></script>
-<script src="js/config-worlds.js?v=1.7.0"></script>
-<script src="js/pets-save.js?v=1.7.0"></script>
-<script src="js/map-geo.js?v=1.7.0"></script>
-<script src="js/map-terrain.js?v=1.7.0"></script>
-<script src="js/map-roads.js?v=1.7.0"></script>
-<script src="js/world-move.js?v=1.7.0"></script>
-<script src="js/battle-moves.js?v=1.7.0"></script>
-<script src="js/battle-abilities.js?v=1.7.0"></script>
-<script src="js/battle-skills-status.js?v=1.7.0"></script>
-<script src="js/battle-effects.js?v=1.7.0"></script>
-<script src="js/battle-trainers.js?v=1.7.0"></script>
-<script src="js/battle-core.js?v=1.7.0"></script>
-<script src="js/battle-catch.js?v=1.7.0"></script>
-<script src="js/ui-pet-docks.js?v=1.7.0"></script>
-<script src="js/ui-dex-shop.js?v=1.7.0"></script>
-<script src="js/ui-market-league.js?v=1.7.0"></script>
-<script src="js/ui-home.js?v=1.7.0"></script>
-<script src="js/ui-home-render.js?v=1.7.0"></script>
-<script src="js/render-fog-world.js?v=1.7.0"></script>
-<script src="js/render-canvas.js?v=1.7.0"></script>
-<script src="js/input-boot.js?v=1.7.0"></script>
+<script src="data/game-data.js?v=1.8.0"></script>
+<script src="data/ability-data.js?v=1.8.0"></script>
+<script src="js/config-worlds.js?v=1.8.0"></script>
+<script src="js/pets-save.js?v=1.8.0"></script>
+<script src="js/map-geo.js?v=1.8.0"></script>
+<script src="js/map-terrain.js?v=1.8.0"></script>
+<script src="js/map-roads.js?v=1.8.0"></script>
+<script src="js/world-move.js?v=1.8.0"></script>
+<script src="js/battle-moves.js?v=1.8.0"></script>
+<script src="js/battle-abilities.js?v=1.8.0"></script>
+<script src="js/battle-skills-status.js?v=1.8.0"></script>
+<script src="js/battle-effects.js?v=1.8.0"></script>
+<script src="js/battle-trainers.js?v=1.8.0"></script>
+<script src="js/battle-core.js?v=1.8.0"></script>
+<script src="js/battle-catch.js?v=1.8.0"></script>
+<script src="js/ui-pet-docks.js?v=1.8.0"></script>
+<script src="js/ui-dex-shop.js?v=1.8.0"></script>
+<script src="js/ui-market-league.js?v=1.8.0"></script>
+<script src="js/ui-home.js?v=1.8.0"></script>
+<script src="js/ui-home-render.js?v=1.8.0"></script>
+<script src="data/story-kanto.js?v=1.8.0"></script>
+<script src="data/story-johto.js?v=1.8.0"></script>
+<script src="data/story-hoenn.js?v=1.8.0"></script>
+<script src="data/story-sinnoh.js?v=1.8.0"></script>
+<script src="data/story-unova.js?v=1.8.0"></script>
+<script src="data/story-kalos.js?v=1.8.0"></script>
+<script src="data/story-alola.js?v=1.8.0"></script>
+<script src="data/story-galar.js?v=1.8.0"></script>
+<script src="data/story-paldea.js?v=1.8.0"></script>
+<script src="js/story-quests.js?v=1.8.0"></script>
+<script src="js/render-fog-world.js?v=1.8.0"></script>
+<script src="js/render-canvas.js?v=1.8.0"></script>
+<script src="js/input-boot.js?v=1.8.0"></script>
 </body>
 </html>

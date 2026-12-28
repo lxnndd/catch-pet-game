@@ -384,6 +384,7 @@ function drawMinimapMarkers(g,W,H,big){
     g.beginPath(); g.arc(nxM,nyM,3*sc,0,Math.PI*2); g.fillStyle="#fde047"; g.fill();
     g.restore();
   }
+  if(typeof drawStoryMinimapMarkers==="function") drawStoryMinimapMarkers(g,W,H,big);
   var mx=S.pos.x*sx, my=S.pos.y*sy;
   g.beginPath(); g.arc(mx,my,8*sc,0,Math.PI*2); g.fillStyle="rgba(255,255,255,.94)"; g.fill();
   g.beginPath(); g.arc(mx,my,5*sc,0,Math.PI*2); g.fillStyle="#e5484d"; g.fill();
@@ -416,7 +417,7 @@ function drawMinimap(){
   var rebuilt=false;
   if(!_mmBase || _mmMapRef!==map){ buildMinimapBase(); rebuilt=true; }
   if(!_mmBase) return;
-  var mKey=wk+":"+S.pos.x+":"+S.pos.y+":"+_fogRevSeq+":"+(NAV_TARGET?(NAV_TARGET.wk+","+NAV_TARGET.x+","+NAV_TARGET.y):"")+(rebuilt?":r":"");
+  var mKey=wk+":"+S.pos.x+":"+S.pos.y+":"+_fogRevSeq+":"+(typeof storyMapVer==="function"?storyMapVer():0)+":"+(NAV_TARGET?(NAV_TARGET.wk+","+NAV_TARGET.x+","+NAV_TARGET.y):"")+(rebuilt?":r":"");
   if(_mmDrawKey!==mKey || rebuilt){
     g.putImageData(_mmBase,0,0);
     drawMinimapFog(g,cv.width,cv.height,wk);

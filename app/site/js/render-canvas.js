@@ -520,6 +520,7 @@ function draw(){
   }
   /* Pass 3：战争迷雾叠加 + 建筑头顶铭牌 + 导航目标信标与罗盘指示箭头 */
   if(typeof drawWorldFog==="function") drawWorldFog(camX, camY, w, h);
+  if(typeof drawStoryWorldMarkers==="function") drawStoryWorldMarkers(camX, camY, w, h, curSlot, nowMs);
   for(var bi3=0;bi3<_badges.length;bi3++){
     var bg3=_badges[bi3];
     if(bg3.gx!==undefined && !isGlobalFogRevealed(bg3.gx, bg3.gy)) continue;

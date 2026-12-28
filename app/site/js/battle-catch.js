@@ -127,7 +127,8 @@ function wipedRetreat(){
     ? ("全队都撑不住了……"+tn+" 收起了精灵球：「再练练，我等你回来。」")
     : "全队濒倒……只好灰溜溜撤退，回窝略作休整。重伤的伙伴记得送去 🏥 医院！");
   beep(200,.18);
-  setTimeout(closeBattle,btMs(1000));
+  var _wStoryId=(TB&&TB.storyId)?TB.storyId:((B&&B.storyWildId)?B.storyWildId:null);
+  setTimeout(function(){ closeBattle(); if(_wStoryId && typeof onStoryBattleResult==="function") onStoryBattleResult(_wStoryId,"lose"); },btMs(1000));
 }
 function enemyFainted(){
   if(B.mode==="spar"){ endSpar(); return; }
@@ -141,7 +142,8 @@ function enemyFainted(){
   $("enemy-sprite").classList.add("faint");
   log("野生的"+trueSp.name+" 眼冒金星！获得 🪙×"+res.got+(res.boost?"（🍀×1.5）":"")+"（压血丢球才能收服）");
   jingle(); B.busy=true;
-  setTimeout(closeBattle,btMs(1000));
+  var _swId=(B&&B.storyWildId)?B.storyWildId:null;
+  setTimeout(function(){ closeBattle(); if(_swId && typeof onStoryBattleResult==="function") onStoryBattleResult(_swId,"defeat"); },btMs(1000));
 }
 /* 训练师对战：换下一只 */
 function nextTrainerFoe(){
@@ -240,7 +242,8 @@ function nextTrainerFoe(){
       }
     }
     var wasTower=!!(TB&&TB.tower);
-    setTimeout(function(){ closeBattle(); if(!wasTower) toast("🏆 训练师 "+t.name+" 已被你击败！"); },btMs(1100));
+    var _trStoryId=(TB&&TB.storyId)?TB.storyId:null, _trStoryStep=(TB&&TB.storyStep)||0;
+    setTimeout(function(){ closeBattle(); if(_trStoryId && typeof onStoryBattleResult==="function") onStoryBattleResult(_trStoryId,"win",_trStoryStep); else if(!wasTower) toast("🏆 训练师 "+t.name+" 已被你击败！"); },btMs(1100));
     updateHUD(); save();
     return;
   }
@@ -381,9 +384,11 @@ function captureSuccess(){
   /* v46：收服时把性格效果也写进战斗日志 */
   log("💫 "+sp.name+" 的性格是「"+trOf(pet.trait).name+"」："+traitDesc(pet.trait));
   if(typeof abName==="function" && pet.ability) log("✨ "+sp.name+" 的特性是【"+abName(pet.ability)+(abIsHidden(pet)?"·梦特":"")+"】："+abDesc(pet.ability));
+  var _capStoryId=(B&&B.storyWildId)?B.storyWildId:null;
   setTimeout(function(){
     closeBattle();
-    toast(toBox?("🏡 队伍已满，"+name+" 已送入家园挂机！奖励 🪙×"+bonus):("🎉 抓到 "+name+"！奖励 🪙×"+bonus));
+    if(_capStoryId && typeof onStoryBattleResult==="function") onStoryBattleResult(_capStoryId,"catch");
+    else toast(toBox?("🏡 队伍已满，"+name+" 已送入家园挂机！奖励 🪙×"+bonus):("🎉 抓到 "+name+"！奖励 🪙×"+bonus));
     updateHUD();
   },btMs(900));
 }
@@ -406,6 +411,7 @@ function closeBattle(){
   if(t){ var tr=null; TRAINERS.forEach(function(q){ if(q.id===t) tr=q; }); if(tr) tr.defeated=1; }
   if(typeof syncHeroToPos==="function") syncHeroToPos();
   updateHUD(); save(); draw();
+  if(typeof checkStoryAutoNotices==="function") checkStoryAutoNotices();
   /* v17：战斗中升到学习等级点或分支进化，战后依次弹窗 */
   setTimeout(function(){ if(!maybeEvoPopup()) maybeLearnPopup(); }, 360);
 }

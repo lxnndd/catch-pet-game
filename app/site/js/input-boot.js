@@ -55,6 +55,7 @@ function bindInput(){
         if(curTv===T.GYM){ var _gt=gymAt(S.pos.x,S.pos.y); if(_gt){ e.preventDefault(); stopMoveRepeat(); openGym(_gt); return; } }
         if(curTv===T.LEAGUE){ e.preventDefault(); stopMoveRepeat(); openLeague(); return; }
         if(curTv===T.BLACKMARKET){ e.preventDefault(); stopMoveRepeat(); openBlackMarket(); return; }
+        if(typeof tryInteractNearbyStory==="function" && tryInteractNearbyStory()){ e.preventDefault(); stopMoveRepeat(); return; }
         var fd=(HERO.dir==="up"?[0,-1]:(HERO.dir==="down"?[0,1]:(HERO.dir==="left"?[-1,0]:[1,0])));
         var cands=[[S.pos.x,S.pos.y],[S.pos.x+fd[0],S.pos.y+fd[1]],[S.pos.x,S.pos.y-1],[S.pos.x,S.pos.y+1],[S.pos.x-1,S.pos.y],[S.pos.x+1,S.pos.y]];
         for(var ci=0;ci<cands.length;ci++){
@@ -225,7 +226,8 @@ function cleanupActiveOverlaysAndTimers(){
   if(typeof resetHomeTransientState==="function") resetHomeTransientState();
   if(typeof hideMoveInfo==="function") hideMoveInfo();
   if(typeof stopMoveRepeat==="function") stopMoveRepeat();
-  ["screen-battle","swap-panel","panel-dex","panel-shop","panel-blackmarket","panel-item-use","panel-hosp","panel-home","panel-petinfo","panel-learn","panel-evo","panel-trainer","panel-worldmap","panel-gym","panel-minimap","panel-sign","panel-confirm","enc-panel"].forEach(function(id){
+  if(typeof closeStoryDialog==="function") closeStoryDialog(false);
+  ["screen-battle","swap-panel","panel-dex","panel-shop","panel-blackmarket","panel-item-use","panel-hosp","panel-home","panel-petinfo","panel-learn","panel-evo","panel-trainer","panel-worldmap","panel-gym","panel-minimap","panel-sign","panel-confirm","enc-panel","panel-quest","panel-dialog"].forEach(function(id){
     if($(id)) $(id).classList.add("hidden");
   });
   if(typeof syncAuthBodyClass==="function") syncAuthBodyClass(false);
@@ -366,6 +368,7 @@ function boot(){
   $("btn-home").addEventListener("click",openHome);
   $("btn-trainer").addEventListener("click",openBadgeList);   /* v29：训练师名册 → 徽章收集 */
   $("btn-shop").addEventListener("click",openShop);
+  if(typeof bindStoryUI==="function") bindStoryUI();
   /* v30b：队内切磋入口已按用户要求移除 */
   /* v17 学习/调整技能弹窗 */
   $("learn-x").addEventListener("click",function(){
@@ -478,12 +481,13 @@ if($("gym-ok")) $("gym-ok").addEventListener("click",function(){
     if(e.key==="Escape"){
       if($("hud-more-menu")) $("hud-more-menu").classList.add("hidden");
       if($("hud")) $("hud").classList.remove("drawer-open");
-      var escOrder=["panel-auth","panel-evo","panel-confirm","panel-learn","panel-petinfo","panel-item-use","enc-panel","panel-home","panel-sign","panel-minimap","panel-dex","panel-shop","panel-hosp","panel-blackmarket","panel-trainer","panel-worldmap","panel-gym"];
+      var escOrder=["panel-auth","panel-dialog","panel-quest","panel-evo","panel-confirm","panel-learn","panel-petinfo","panel-item-use","enc-panel","panel-home","panel-sign","panel-minimap","panel-dex","panel-shop","panel-hosp","panel-blackmarket","panel-trainer","panel-worldmap","panel-gym"];
       for(var ei=0;ei<escOrder.length;ei++){
         var eid=escOrder[ei], eel=$(eid);
         if(eel && !eel.classList.contains("hidden")){
           if(eid==="panel-auth"){ if($("auth-close") && !$("auth-close").classList.contains("hidden")){ eel.classList.add("hidden"); if(typeof syncAuthBodyClass==="function") syncAuthBodyClass(false); } break; }
-          if(eid==="panel-evo") deferBranchEvo();
+          if(eid==="panel-dialog") closeStoryDialog(true);
+          else if(eid==="panel-evo") deferBranchEvo();
           else if(eid==="panel-confirm"){ _confirmCb=null; eel.classList.add("hidden"); }
           else if(eid==="panel-learn"){ if(learnDlg&&learnDlg.mode==="learn") skipLearn(); else closeLearnDialog(); }
           else if(eid==="enc-panel") encFlee();

@@ -71,10 +71,10 @@ function rawPost(port, reqPath, bodyStr, headers = {}) {
 
 function makeDomStub() {
   const mkEl = (tag = 'div') => ({
-    tagName: tag.toUpperCase(), style: { setProperty() {} }, dataset: {}, textContent: '', innerHTML: '', value: '', disabled: false,
+    tagName: tag.toUpperCase(), style: { setProperty() {} }, dataset: {}, textContent: '', innerHTML: '', value: '', disabled: false, childNodes: [],
     classList: { _s: new Set(), add(...k) { k.forEach(x => this._s.add(x)); }, remove(...k) { k.forEach(x => this._s.delete(x)); }, contains(x) { return this._s.has(x); }, toggle(x, f) { const on = f === undefined ? !this._s.has(x) : !!f; if (on) this._s.add(x); else this._s.delete(x); return on; } },
     attributes: {}, setAttribute(k, v) { this.attributes[k] = String(v); }, getAttribute(k) { return this.attributes[k] ?? null; },
-    appendChild() {}, removeChild() {}, addEventListener() {}, removeEventListener() {},
+    appendChild(c) { this.childNodes.push(c); }, removeChild() {}, addEventListener() {}, removeEventListener() {},
     querySelector() { return null; }, querySelectorAll() { return []; }, closest() { return null; },
     getBoundingClientRect() { return { left: 0, top: 0, width: 320, height: 240 }; },
     getContext() { return { save(){}, restore(){}, fillRect(){}, clearRect(){}, strokeRect(){}, beginPath(){}, arc(){}, fill(){}, stroke(){}, moveTo(){}, lineTo(){}, drawImage(){}, fillText(){}, translate(){}, scale(){}, createLinearGradient(){ return { addColorStop(){} }; }, measureText(){ return { width: 0 }; } }; }
@@ -136,6 +136,16 @@ function loadGameCtx() {
     'js/ui-market-league.js',
     'js/ui-home.js',
     'js/ui-home-render.js',
+    'data/story-kanto.js',
+    'data/story-johto.js',
+    'data/story-hoenn.js',
+    'data/story-sinnoh.js',
+    'data/story-unova.js',
+    'data/story-kalos.js',
+    'data/story-alola.js',
+    'data/story-galar.js',
+    'data/story-paldea.js',
+    'js/story-quests.js',
     'js/render-fog-world.js'
   ];
   for (const rel of files) {
@@ -186,12 +196,12 @@ await new Promise((resolve, reject) => {
 });
 
 try {
-  await test('GET /health 返回 v1.7.0', async () => {
+  await test('GET /health 返回 v1.8.0', async () => {
     const r = await rawGet(port, '/health');
     assert.equal(r.status, 200);
     const j = JSON.parse(r.body);
     assert.equal(j.ok, true);
-    assert.equal(j.version, '1.7.0');
+    assert.equal(j.version, '1.8.0');
   });
   await test('畸形 URL GET /% 返回 400 且不崩溃', async () => {
     const r = await rawGet(port, '/%');
@@ -222,8 +232,8 @@ try {
 console.log('\n=== 2. 战斗引擎与数据不变量 ===');
 const ctx = loadGameCtx();
 
-await test('GAME_VERSION 为 1.7.0 且零威力非变化技能已补全', () => {
-  assert.equal(ctx.GAME_VERSION, '1.7.0');
+await test('GAME_VERSION 为 1.8.0 且零威力非变化技能已补全', () => {
+  assert.equal(ctx.GAME_VERSION, '1.8.0');
   const zeroAtk = Object.entries(ctx.MOVES).filter(([, m]) => m.cat !== '变化' && !(m.power > 0));
   const bad = zeroAtk.filter(([, m]) => {
     const fx = ctx.fxOf(m);
@@ -412,10 +422,10 @@ await test('9 地区 × 3 种子宝箱 100% 从出生点可达', () => {
 });
 
 console.log('\n=== 4. HTML 与 CSS 契约 ===');
-await test('HTML #app 结构完整 · 版本 1.7.0 · 层级 z-index 正确', () => {
+await test('HTML #app 结构完整 · 版本 1.8.0 · 层级 z-index 正确', () => {
   const html = readFileSync(path.join(SITE_DIR, 'index.html'), 'utf8');
-  assert.ok(html.includes('content="1.7.0"'));
-  assert.ok(!html.includes('?v=1.6.2'), '不应残留旧版本号 ?v=1.6.2');
+  assert.ok(html.includes('content="1.8.0"'));
+  assert.ok(!html.includes('?v=1.7.2'), '不应残留旧版本号 ?v=1.7.2');
   const modalsCss = readFileSync(path.join(SITE_DIR, 'css/modals.css'), 'utf8');
   const zItem = Number((modalsCss.match(/#panel-item-use\{z-index:(\d+)/) || [])[1]);
   const zInfo = Number((modalsCss.match(/#panel-petinfo\{z-index:(\d+)/) || [])[1]);
@@ -586,6 +596,320 @@ await test('核心战斗特性：威吓/恒净/不服输/飘浮/破格/储水/�
     assert.equal(b.me.st.atk, 2, '唱反调应反转能力变化');
   } finally {
     Math.random = origRand;
+  }
+});
+
+console.log('\n=== 6. v1.7.1 关都篇剧情与支线任务 ===');
+await test('关都 3 种子全部 15 个剧情/支线锚点均合法且从真新镇 BFS 可达', () => {
+  const T = ctx.T, MW = ctx.MW, MH = ctx.MH;
+  const blk = v => v === T.TREE || v === T.LAVA || v === T.ROCK || v === T.HOUSE || v === T.FENCE || v === T.WATERFALL;
+  const badTile = v => blk(v) || v === T.WATER || v === T.DEEP || v === T.HOSP || v === T.GYM || v === T.LEAGUE || v === T.BLACKMARKET || v === T.SIGN;
+  for (const seed of [1001, 424242, 777777]) {
+    ctx.S = { v: 6, mapSeed: seed, world: 'kanto', badges: [], discovered: {}, party: [], box: [], balls: [5,0,0,0,0,0], unlockedWorlds: { kanto: 1 }, story: { mainDone:{}, sideDone:{}, birds:{}, flags:{}, eggsHatched:0 } };
+    const sec = ctx.activateSector('kanto', true);
+    const sp = sec.spawnTown || sec.spawn;
+    const seen = new Uint8Array(MW * MH);
+    const qx = [sp.x], qy = [sp.y];
+    seen[sp.y * MW + sp.x] = 1;
+    for (let qi = 0; qi < qx.length; qi++) {
+      const cx = qx[qi], cy = qy[qi];
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const nx = cx + dx, ny = cy + dy;
+        if (nx < 0 || ny < 0 || nx >= MW || ny >= MH) continue;
+        const idx = ny * MW + nx;
+        if (seen[idx] || blk(sec.map[idx])) continue;
+        seen[idx] = 1; qx.push(nx); qy.push(ny);
+      }
+    }
+    const anc = ctx.resolveKantoAnchors();
+    const keys = Object.keys(anc);
+    assert.ok(keys.length >= 15, `锚点数不足: ${keys.length}`);
+    for (const k of keys) {
+      const pt = anc[k], v = sec.map[pt.y * MW + pt.x];
+      assert.ok(!badTile(v), `seed=${seed} ${k} 落在非法格 (${pt.x},${pt.y}) tile=${v}`);
+      assert.equal(seen[pt.y * MW + pt.x], 1, `seed=${seed} ${k} 不可达 (${pt.x},${pt.y})`);
+    }
+  }
+});
+
+await test('老档迁移 + 关都 7 幕主线状态机 + 6 条支线逻辑全通', () => {
+  const old = ctx.normalizeSave({ v: 6, uidSeq: 5, badges: ['kanto:mine', 'kanto:ocean'], party: [{ uid: 1, sp: 'pk-004', lv: 30, hp: 50, moves: ['mv1'] }], box: [], discovered: {}, balls: [5,0,0,0,0,0] });
+  assert.equal(old.story.mainDone.k_m1, 1, '老档有徽章应自动完成 k_m1');
+  ctx.S = old; ctx.S.lead = 1; ctx.S.world = 'kanto'; ctx.S.items = {}; ctx.S.held = {}; ctx.S.tokens = 0; ctx.S.coins = 0;
+  ctx.activateSector('kanto', true);
+  assert.equal(ctx.currentMainQuest().id, 'k_m2', '应直接衔接 k_m2');
+  ctx.onStoryBattleResult('k_m2', 'win', 1);
+  assert.equal(ctx.S.story.mainDone.k_m2, 1);
+  const pBefore = ctx.S.party.length + ctx.S.box.length;
+  ctx.onStoryBattleResult('k_m3', 'win', 1);
+  assert.equal(ctx.S.party.length + ctx.S.box.length, pBefore + 1, 'k_m3 应赠梦特洛克御三家');
+  ctx.S.badges = ['kanto:mine','kanto:ocean','kanto:plain','kanto:forest','kanto:snow','kanto:flower','kanto:volcano','kanto:desert'];
+  ctx.onStoryBattleResult('k_m4', 'win', 1);
+  ctx.onStoryBattleResult('k_m5', 'win', 1);
+  assert.ok((ctx.S.items.ability_patch || 0) >= 1, 'k_m5 应奖特性膏药');
+  ctx.onStoryBattleResult('k_m6', 'win', 1);
+  assert.equal(ctx.S.story.flags.k_m6_step1, 1, 'k_m6 第一战应置 step1 标记');
+  assert.ok(!ctx.S.story.mainDone.k_m6, 'k_m6 第一战后不应提前完结');
+  ctx.onStoryBattleResult('k_m6', 'win', 2);
+  assert.equal(ctx.S.story.mainDone.k_m6, 1, 'k_m6 第二战后应完成');
+  assert.ok(ctx.S.held.focus_sash >= 1 && ctx.S.held.leftovers >= 1, 'k_m6 应奖携带物');
+  ctx.S.champions = { kanto: 1 };
+  assert.equal(ctx.currentMainQuest().id, 'k_m7');
+  ctx.onStoryBattleResult('k_m7', 'catch', 0);
+  assert.equal(ctx.S.story.mainDone.k_m7, 1);
+  assert.ok(ctx.S.balls[4] >= 1, 'k_m7 应奖大师球');
+  // 支线：三圣鸟
+  ctx.onStoryBattleResult('k_s1_zapdos', 'defeat');
+  ctx.onStoryBattleResult('k_s1_articuno', 'catch');
+  assert.ok(!ctx.S.story.sideDone.k_s1);
+  ctx.onStoryBattleResult('k_s1_moltres', 'catch');
+  assert.equal(ctx.S.story.sideDone.k_s1, 1, '三圣鸟全清应完成 k_s1');
+  // 支线：梦幻 & 展示 & 孵蛋
+  for (let i = 1; i <= 65; i++) ctx.S.discovered['pk-' + String(i).padStart(3, '0')] = 1;
+  assert.equal(ctx.isStoryUnlocked(ctx.STORY_SIDE_KANTO[1]), true, '图鉴>=60 应解锁梦幻支线');
+  ctx.onStoryBattleResult('k_s2', 'catch');
+  assert.equal(ctx.S.story.sideDone.k_s2, 1);
+  // 支线：交换防换走唯一存活宠，且带替代宠可正常换出梦特伊布
+  const pidg = ctx.newPet('pk-016'); pidg.hp = ctx.maxHpOf(pidg);
+  ctx.S.box.push(pidg);
+  const evS3 = ctx.findStoryEventById('k_s3');
+  assert.ok(evS3, 'k_s3 应在地图上活跃');
+  ctx.openStoryDialog(evS3);
+  ctx._storyDlg = null;
+  assert.equal(ctx.isSideReady(ctx.STORY_SIDE_KANTO[2]), true, '持有波波应满足伊布交换条件');
+  ctx.S.story.eggsHatched = 1;
+  assert.equal(ctx.isSideReady(ctx.STORY_SIDE_KANTO[5]), true, 'eggsHatched>=1 应满足孵蛋委托');
+});
+
+console.log('\n=== 7. v1.7.2 城都篇剧情与支线任务 ===');
+await test('城都 3 种子全部 14 个剧情/支线锚点均合法且从若叶镇 BFS 可达', () => {
+  const T = ctx.T, MW = ctx.MW, MH = ctx.MH;
+  const blk = v => v === T.TREE || v === T.LAVA || v === T.ROCK || v === T.HOUSE || v === T.FENCE || v === T.WATERFALL;
+  const badTile = v => blk(v) || v === T.WATER || v === T.DEEP || v === T.HOSP || v === T.GYM || v === T.LEAGUE || v === T.BLACKMARKET || v === T.SIGN;
+  for (const seed of [1001, 424242, 777777]) {
+    ctx.S = { v: 6, mapSeed: seed, world: 'johto', badges: [], discovered: {}, party: [], box: [], balls: [5,0,0,0,0,0], unlockedWorlds: { kanto: 1, johto: 1 }, story: { mainDone:{}, sideDone:{}, birds:{}, flags:{}, eggsHatched:0 } };
+    const sec = ctx.activateSector('johto', true);
+    const sp = sec.spawnTown || sec.spawn;
+    const seen = new Uint8Array(MW * MH);
+    const qx = [sp.x], qy = [sp.y];
+    seen[sp.y * MW + sp.x] = 1;
+    for (let qi = 0; qi < qx.length; qi++) {
+      const cx = qx[qi], cy = qy[qi];
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const nx = cx + dx, ny = cy + dy;
+        if (nx < 0 || ny < 0 || nx >= MW || ny >= MH) continue;
+        const idx = ny * MW + nx;
+        if (seen[idx] || blk(sec.map[idx])) continue;
+        seen[idx] = 1; qx.push(nx); qy.push(ny);
+      }
+    }
+    const anc = ctx.resolveRegionAnchors('johto');
+    const keys = Object.keys(anc);
+    assert.ok(keys.length >= 14, `城都锚点数不足: ${keys.length}`);
+    for (const k of keys) {
+      const pt = anc[k], v = sec.map[pt.y * MW + pt.x];
+      assert.ok(!badTile(v), `seed=${seed} johto ${k} 落在非法格 (${pt.x},${pt.y}) tile=${v}`);
+      assert.equal(seen[pt.y * MW + pt.x], 1, `seed=${seed} johto ${k} 不可达 (${pt.x},${pt.y})`);
+    }
+  }
+});
+
+await test('城都老档迁移 + 7 幕主线状态机（含两连战/双神两连遇）+ 6 条支线全通', () => {
+  const old = ctx.normalizeSave({ v: 6, uidSeq: 10, badges: ['johto:plain'], party: [{ uid: 1, sp: 'pk-155', lv: 30, hp: 60, moves: ['mv1'] }], box: [], discovered: {}, balls: [5,0,0,0,0,0], unlockedWorlds: { kanto: 1, johto: 1 } });
+  assert.equal(old.story.mainDone.j_m1, 1, '老档有城都徽章应自动完成 j_m1');
+  ctx.S = old; ctx.S.lead = 1; ctx.S.world = 'johto'; ctx.S.items = {}; ctx.S.held = {}; ctx.S.tokens = 0; ctx.S.coins = 0;
+  ctx.activateSector('johto', true);
+  assert.equal(ctx.currentMainQuest('johto').id, 'j_m2', '应直接衔接 j_m2');
+  ctx.onStoryBattleResult('j_m2', 'win', 1);
+  assert.equal(ctx.S.story.mainDone.j_m2, 1);
+  const pBefore = ctx.S.party.length + ctx.S.box.length;
+  ctx.onStoryBattleResult('j_m3', 'win', 1);
+  assert.equal(ctx.S.party.length + ctx.S.box.length, pBefore + 1, 'j_m3 应赠梦特酷拉');
+  const gotCoola = ctx.S.party.concat(ctx.S.box).find(p => p.sp === 'kz-153');
+  assert.ok(gotCoola && gotCoola.ability === 'transistor' && gotCoola.abSlot === 2, '酷拉应为梦特 transistor');
+  ctx.S.badges = ['johto:plain','johto:forest','johto:flower','johto:mine','johto:ocean','johto:desert','johto:snow','johto:volcano'];
+  ctx.onStoryBattleResult('j_m4', 'win', 1);
+  ctx.onStoryBattleResult('j_m5', 'win', 1);
+  assert.ok((ctx.S.items.ability_patch || 0) >= 1, 'j_m5 应奖特性膏药');
+  ctx.onStoryBattleResult('j_m6', 'win', 1);
+  assert.equal(ctx.S.story.flags.j_m6_step1, 1, 'j_m6 第一战应置 step1');
+  assert.ok(!ctx.S.story.mainDone.j_m6, 'j_m6 第一战后不应提前完结');
+  ctx.onStoryBattleResult('j_m6', 'win', 2);
+  assert.equal(ctx.S.story.mainDone.j_m6, 1, 'j_m6 第二战后应完成');
+  assert.ok(ctx.S.held.choice_band >= 1 && ctx.S.held.choice_specs >= 1, 'j_m6 应奖讲究头带与眼镜');
+  ctx.S.champions = { johto: 1 };
+  assert.equal(ctx.currentMainQuest('johto').id, 'j_m7');
+  ctx.onStoryBattleResult('j_m7', 'catch');
+  assert.equal(ctx.S.story.flags.j_m7_step1, 1, 'j_m7 洛奇亚后应置 step1');
+  assert.ok(!ctx.S.story.mainDone.j_m7, 'j_m7 第一只神兽后不应提前完结');
+  ctx.onStoryBattleResult('j_m7', 'defeat');
+  assert.equal(ctx.S.story.mainDone.j_m7, 1, 'j_m7 凤王后应完成');
+  assert.ok(ctx.S.balls[4] >= 1, 'j_m7 应奖大师球');
+  // 三圣兽
+  ctx.onStoryBattleResult('j_s1_raikou', 'defeat');
+  ctx.onStoryBattleResult('j_s1_entei', 'catch');
+  assert.ok(!ctx.S.story.sideDone.j_s1);
+  ctx.onStoryBattleResult('j_s1_suicune', 'catch');
+  assert.equal(ctx.S.story.sideDone.j_s1, 1, '三圣兽全清应完成 j_s1');
+  // 时拉比
+  assert.equal(ctx.isStoryUnlocked(ctx.STORY_SIDE_JOHTO[1], 'johto'), true, '城都>=5 徽章应解锁时拉比');
+  ctx.onStoryBattleResult('j_s2', 'catch');
+  assert.equal(ctx.S.story.sideDone.j_s2, 1);
+  // 交换 & 展示 & 黑市悬赏
+  const mareep = ctx.newPet('pk-179'); mareep.hp = ctx.maxHpOf(mareep);
+  ctx.S.box.push(mareep);
+  assert.equal(ctx.isSideReady(ctx.STORY_SIDE_JOHTO[2], 'johto'), true, '持有咩利羊应满足玛力露交换');
+  const larv = ctx.newPet('pk-246'); larv.hp = ctx.maxHpOf(larv);
+  ctx.S.box.push(larv);
+  assert.equal(ctx.isSideReady(ctx.STORY_SIDE_JOHTO[3], 'johto'), true, '持有幼基拉斯应满足上古战龙交换');
+  const jPet = ctx.newPet('pk-157'); jPet.lv = 36; jPet.hp = ctx.maxHpOf(jPet);
+  ctx.S.box.push(jPet);
+  assert.equal(ctx.isSideReady(ctx.STORY_SIDE_JOHTO[4], 'johto'), true, '持有 Lv.36 城都宠应满足精锐课题');
+  ctx.onStoryBattleResult('j_s6', 'win', 1);
+  assert.equal(ctx.S.story.sideDone.j_s6, 1, '击败黑市通缉犯应完成 j_s6');
+  assert.ok(ctx.S.held.shell_bell >= 1, 'j_s6 应奖贝壳之铃');
+  // 确保双方地区任务面板可正常渲染不抛错
+  ctx.openQuestPanel('main', 'kanto');
+  ctx.openQuestPanel('side', 'johto');
+});
+
+console.log('\n=== 8. v1.8.0 全 9 大地区剧情与支线全量校验 ===');
+await test('9 大地区全部注册（63 主线 + 54 支线），物种与特性槽位 100% 合法', () => {
+  const keys = ctx.storyRegionKeys();
+  assert.deepEqual(Array.from(keys), ['kanto', 'johto', 'hoenn', 'sinnoh', 'unova', 'kalos', 'alola', 'galar', 'paldea']);
+  const bySp = new Map(ctx.SPECIES.map(s => [s.id, s]));
+  const checkSpAb = (spId, ab, slot, label) => {
+    assert.ok(bySp.has(spId), `${label}: 未知物种 ${spId}`);
+    if (ab) {
+      const pool = ctx.SPECIES_ABILITIES[spId];
+      assert.ok(Array.isArray(pool), `${label}: ${spId} 缺特性池`);
+      assert.equal(pool[slot ?? 0], ab, `${label}: ${spId} 槽位 ${slot ?? 0} 应为 ${ab}，实际 ${pool[slot ?? 0]}`);
+    }
+  };
+  let mTotal = 0, sTotal = 0;
+  for (const wk of keys) {
+    const reg = ctx.STORY_REGIONS[wk];
+    assert.equal(reg.main.length, 7, `${wk} 主线数应为 7`);
+    assert.equal(reg.side.length, 6, `${wk} 支线数应为 6`);
+    mTotal += reg.main.length; sTotal += reg.side.length;
+    for (const q of reg.main) {
+      if (q.wild) checkSpAb(q.wild.sp, null, 0, `${wk}:${q.id}.wild`);
+      if (q.wild2) checkSpAb(q.wild2.sp, null, 0, `${wk}:${q.id}.wild2`);
+      if (q.reward && q.reward.giftPet) checkSpAb(q.reward.giftPet.sp, q.reward.giftPet.ability, q.reward.giftPet.abSlot, `${wk}:${q.id}.giftPet`);
+    }
+    for (const t of reg.trio) checkSpAb(t.sp, null, 0, `${wk}:${t.id}`);
+    for (const sq of reg.side) {
+      if (sq.wild) checkSpAb(sq.wild.sp, null, 0, `${wk}:${sq.id}.wild`);
+      if (sq.needSpecies) sq.needSpecies.forEach(sid => assert.ok(bySp.has(sid), `${wk}:${sq.id}.needSpecies ${sid}`));
+      if (sq.give) checkSpAb(sq.give.sp, sq.give.ability, sq.give.abSlot, `${wk}:${sq.id}.give`);
+    }
+    for (const [tk, td] of Object.entries(reg.teams)) {
+      for (const m of td.mons) {
+        if (m.sp) checkSpAb(m.sp, m.ability, m.abSlot, `${wk}:team.${tk}`);
+      }
+    }
+  }
+  assert.equal(mTotal, 63); assert.equal(sTotal, 54);
+});
+
+await test('其余 7 大地区 × 3 种子全部剧情/支线锚点均合法且从起始镇 BFS 可达', () => {
+  const T = ctx.T, MW = ctx.MW, MH = ctx.MH;
+  const blk = v => v === T.TREE || v === T.LAVA || v === T.ROCK || v === T.HOUSE || v === T.FENCE || v === T.WATERFALL;
+  const badTile = v => blk(v) || v === T.WATER || v === T.DEEP || v === T.HOSP || v === T.GYM || v === T.LEAGUE || v === T.BLACKMARKET || v === T.SIGN;
+  const newRegions = ['hoenn', 'sinnoh', 'unova', 'kalos', 'alola', 'galar', 'paldea'];
+  for (const wk of newRegions) {
+    const reg = ctx.STORY_REGIONS[wk];
+    const expectCount = 1 + 8 + 2 + (reg.extraAnchors || []).length;
+    for (const seed of [1001, 424242, 777777]) {
+      ctx.S = { v: 6, mapSeed: seed, world: wk, badges: [], discovered: {}, party: [], box: [], balls: [5,0,0,0,0,0], unlockedWorlds: { kanto: 1, [wk]: 1 }, story: { mainDone:{}, sideDone:{}, birds:{}, flags:{}, eggsHatched:0 } };
+      const sec = ctx.activateSector(wk, true);
+      const sp = sec.spawnTown || sec.spawn;
+      const seen = new Uint8Array(MW * MH);
+      const qx = [sp.x], qy = [sp.y];
+      seen[sp.y * MW + sp.x] = 1;
+      for (let qi = 0; qi < qx.length; qi++) {
+        const cx = qx[qi], cy = qy[qi];
+        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          const nx = cx + dx, ny = cy + dy;
+          if (nx < 0 || ny < 0 || nx >= MW || ny >= MH) continue;
+          const idx = ny * MW + nx;
+          if (seen[idx] || blk(sec.map[idx])) continue;
+          seen[idx] = 1; qx.push(nx); qy.push(ny);
+        }
+      }
+      const anc = ctx.resolveRegionAnchors(wk);
+      const keys = Object.keys(anc);
+      assert.equal(keys.length, expectCount, `seed=${seed} ${wk} 锚点数应为 ${expectCount}，实际 ${keys.length}`);
+      for (const k of keys) {
+        const pt = anc[k], v = sec.map[pt.y * MW + pt.x];
+        assert.ok(!badTile(v), `seed=${seed} ${wk} ${k} 落在非法格 (${pt.x},${pt.y}) tile=${v}`);
+        assert.equal(seen[pt.y * MW + pt.x], 1, `seed=${seed} ${wk} ${k} 不可达 (${pt.x},${pt.y})`);
+      }
+    }
+  }
+});
+
+await test('其余 7 大地区老档迁移 + 7 幕主线（含两连战/双神两连遇）+ 6 条支线全通', () => {
+  const newRegions = ['hoenn', 'sinnoh', 'unova', 'kalos', 'alola', 'galar', 'paldea'];
+  for (const wk of newRegions) {
+    const reg = ctx.STORY_REGIONS[wk];
+    const allBadges = ['plain','forest','flower','mine','ocean','desert','snow','volcano'].map(b => `${wk}:${b}`);
+    const starterSp = reg.rivalStarters.water[0];
+    const old = ctx.normalizeSave({ v: 6, uidSeq: 10, badges: [allBadges[0]], party: [{ uid: 1, sp: starterSp, lv: 50, hp: 90, moves: ['mv1'] }], box: [], discovered: {}, balls: [5,0,0,0,0,0], unlockedWorlds: { kanto: 1, [wk]: 1 } });
+    assert.equal(old.story.mainDone[reg.firstMain], 1, `${wk}: 有徽章应跳过 ${reg.firstMain}`);
+    ctx.S = old; ctx.S.lead = 1; ctx.S.world = wk; ctx.S.items = {}; ctx.S.held = {}; ctx.S.tokens = 0; ctx.S.coins = 0;
+    ctx.activateSector(wk, true);
+    assert.equal(ctx.currentMainQuest(wk).id, reg.main[1].id, `${wk}: 应衔接第 2 幕`);
+    ctx.onStoryBattleResult(reg.main[1].id, 'win', 1);
+    const giftSp = reg.main[2].reward.giftPet.sp;
+    const pBefore = ctx.S.party.length + ctx.S.box.length;
+    ctx.onStoryBattleResult(reg.main[2].id, 'win', 1);
+    assert.equal(ctx.S.party.length + ctx.S.box.length, pBefore + 1, `${wk}: m3 应赠送异界宠`);
+    assert.ok(ctx.S.party.concat(ctx.S.box).some(p => p.sp === giftSp), `${wk}: m3 应收到 ${giftSp}`);
+    ctx.S.badges = allBadges;
+    ctx.onStoryBattleResult(reg.main[3].id, 'win', 1);
+    ctx.onStoryBattleResult(reg.main[4].id, 'win', 1);
+    assert.ok((ctx.S.items.ability_patch || 0) >= 1, `${wk}: m5 应奖特性膏药`);
+    const m6 = reg.main[5], m7 = reg.main[6];
+    ctx.onStoryBattleResult(m6.id, 'win', 1);
+    assert.equal(ctx.S.story.flags[m6.stepFlag], 1, `${wk}: m6 第一战置 stepFlag`);
+    assert.ok(!ctx.S.story.mainDone[m6.id], `${wk}: m6 第一战不应提前完结`);
+    ctx.onStoryBattleResult(m6.id, 'win', 2);
+    assert.equal(ctx.S.story.mainDone[m6.id], 1, `${wk}: m6 第二战后应完结`);
+    ctx.S.champions = { [wk]: 1 };
+    assert.equal(ctx.currentMainQuest(wk).id, m7.id);
+    ctx.onStoryBattleResult(m7.id, 'catch');
+    assert.equal(ctx.S.story.flags[m7.stepFlag], 1, `${wk}: m7 第一神兽置 stepFlag`);
+    assert.ok(!ctx.S.story.mainDone[m7.id], `${wk}: m7 第一神兽不应提前完结`);
+    ctx.onStoryBattleResult(m7.id, 'defeat');
+    assert.equal(ctx.S.story.mainDone[m7.id], 1, `${wk}: m7 第二神兽后应完结`);
+    assert.ok(ctx.S.balls[4] >= 1, `${wk}: m7 应奖大师球`);
+    // 多点传说支线（3 点或 4 点）
+    reg.trio.forEach((t, idx) => {
+      ctx.onStoryBattleResult(t.id, idx % 2 === 0 ? 'defeat' : 'catch');
+      if (idx < reg.trio.length - 1) assert.ok(!ctx.S.story.sideDone[reg.trioSideId]);
+    });
+    assert.equal(ctx.S.story.sideDone[reg.trioSideId], 1, `${wk}: 全部传说平息应完成 ${reg.trioSideId}`);
+    // 野生传说支线 s2
+    assert.equal(ctx.isStoryUnlocked(reg.side[1], wk), true, `${wk}: 8 徽章应解锁 s2`);
+    ctx.onStoryBattleResult(reg.side[1].id, 'catch');
+    assert.equal(ctx.S.story.sideDone[reg.side[1].id], 1);
+    // 交换 s3/s4、展示 s5、悬赏 s6
+    const tr1 = ctx.newPet(reg.side[2].needSpecies[0]); tr1.hp = ctx.maxHpOf(tr1); ctx.S.box.push(tr1);
+    assert.equal(ctx.isSideReady(reg.side[2], wk), true, `${wk}: s3 交换就绪`);
+    const tr2 = ctx.newPet(reg.side[3].needSpecies[0]); tr2.hp = ctx.maxHpOf(tr2); ctx.S.box.push(tr2);
+    assert.equal(ctx.isSideReady(reg.side[3], wk), true, `${wk}: s4 交换就绪`);
+    const sh = ctx.newPet('pk-' + String(reg.side[4].idRange[0]).padStart(3, '0')); sh.lv = reg.side[4].minLv; sh.hp = ctx.maxHpOf(sh); ctx.S.box.push(sh);
+    assert.equal(ctx.isSideReady(reg.side[4], wk), true, `${wk}: s5 展示就绪`);
+    ctx.onStoryBattleResult(reg.side[5].id, 'win', 1);
+    assert.equal(ctx.S.story.sideDone[reg.side[5].id], 1, `${wk}: s6 黑市悬赏完成`);
+    // 任务面板与队伍构建零抛错
+    ctx.openQuestPanel('main', wk);
+    ctx.openQuestPanel('side', wk);
+    Object.keys(reg.teams).forEach(tk => {
+      const tm = ctx._buildStoryTeam(tk, '测试', wk);
+      assert.ok(tm.length >= 2, `${wk}: team ${tk} 构建失败`);
+    });
   }
 });
 
